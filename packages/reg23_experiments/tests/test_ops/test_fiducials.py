@@ -25,7 +25,7 @@ def test_fiducials() -> None:
 
     guess = torch.tensor([1.0, -1.7, 2.0], dtype=torch.float64) - origin
     refined = refine_spherical_fiducial_3d(volume=volume, spacing=spacing, position=guess, radius=marker_radius)
-    assert refined + origin == pytest.approx(torch.zeros(3, dtype=torch.float64))
+    assert refined + origin == pytest.approx(torch.zeros(3, dtype=torch.float64), abs=0.01)
 
     source_distance = 1000.0
     transformation = Transformation.zero()

@@ -11,11 +11,15 @@ from reg23_experiments.analysis.manipulation import CartesianZippedTensors, data
 
 RESULTS_DIR = pathlib.Path("experimental_results/program_truncation")
 OLORIN_RESULTS_DIR = pathlib.Path("experimental_results/from_olorin/program_truncation")
+
 N1_RESULTS_DIR = RESULTS_DIR / "2026-09-24_11-58-12_n1_sims_scal"
 N2_RESULTS_DIR = RESULTS_DIR / "2026-09-25_12-35-52_n2_cropping"
 N3_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_12-43-02_n3_weighting"
 N4_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_16-51-10_n4_weighting_grad"
 N5_RESULTS_DIR = RESULTS_DIR / "2026-09-28_18-17-11_n5_filtering"
+
+NEW_TEST_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-11-30_12-42-28_initial_test"
+
 OUTPUT_DIR = pathlib.Path("figures/geometric_weighting")
 
 
@@ -44,12 +48,13 @@ def var_to_string(variable_name: str, value: Any) -> str:
 
 
 def cartesian_plots(  #
-        *,  #
-        cartesian_axes_values: list[tuple[str, np.ndarray]],  #
-        zipped_axis_values: list[tuple[str, np.ndarray]],  #
-        dependent_variable: str,  #
-        dependent_values: torch.Tensor,  #
-        dependent_errors: torch.Tensor | None = None,  #
+    *,  #
+    cartesian_axes_values: list[tuple[str, np.ndarray]],  #
+    zipped_axis_values: list[tuple[str, np.ndarray]],  #
+    dependent_variable: str,  #
+    dependent_values: torch.Tensor,  #
+    dependent_errors_p: torch.Tensor,  #
+    dependent_errors_m: torch.Tensor,  #
 ) -> list:
     axes_threshold = -1 if zipped_axis_values else -2
     assert 1 <= len(cartesian_axes_values) <= 2 + abs(axes_threshold)
@@ -59,8 +64,8 @@ def cartesian_plots(  #
         assert all(len(t[1]) == zipped_length for t in zipped_axis_values)
         axes_lengths += [zipped_length]
     assert dependent_values.size() == torch.Size(axes_lengths)
-    if dependent_errors is not None:
-        assert dependent_errors.size() == dependent_values.size()
+    assert dependent_errors_p.size() == dependent_values.size()
+    assert dependent_errors_m.size() == dependent_values.size()
 
     # getting the median largest distance value
     ylim: tuple[float, float] | None = (0.0, dependent_values.amax(dim=-1).quantile(q=0.9).item()) if len(
@@ -79,15 +84,17 @@ def cartesian_plots(  #
                 dependent_index = axis_index + (slice(None), i)
                 line_label = ";".join(  #
                     f"{var}={var_to_string(var, val)}"  #
-                    for var, val in zip(zipped_variables, zipped_values)  #
+                        for var, val in zip(zipped_variables, zipped_values)  #
                 )
                 serie = {  #
                     "label": line_label,  #
                     "xvalues": cartesian_axes_values[-1][1].tolist(),  #
                     "yvalues": dependent_values[dependent_index].tolist(),  #
+                    "yerr": {  #
+                        "p": dependent_errors_p[dependent_index].tolist(),  #
+                        "m": dependent_errors_m[dependent_index].tolist(),  #
+                    },  #
                 }
-                if dependent_errors is not None:
-                    serie["yerr"] = dependent_errors[dependent_index].tolist()
                 series.append(serie)
         else:
             line_variable = cartesian_axes_values[-2][0]
@@ -98,9 +105,11 @@ def cartesian_plots(  #
                     "label": f"{line_variable}={var_to_string(line_variable, line_value)}",  #
                     "xvalues": cartesian_axes_values[-1][1].tolist(),  #
                     "yvalues": dependent_values[dependent_index].tolist(),  #
+                    "yerr": {  #
+                        "p": dependent_errors_p[dependent_index].tolist(),  #
+                        "m": dependent_errors_m[dependent_index].tolist(),  #
+                    },  #
                 }
-                if dependent_errors is not None:
-                    serie["yerr"] = dependent_errors[dependent_index].tolist()
                 series.append(serie)
 
         plot = {  #
@@ -118,7 +127,7 @@ def cartesian_plots(  #
     return plots
 
 
-def simple_shared_cartesian(directory, name):
+def simple_shared_cartesian(directory, dataset_name):
     instance_dirs: list[pathlib.Path] = [directory]
     for d in instance_dirs:
         assert d.is_dir()
@@ -130,7 +139,13 @@ def simple_shared_cartesian(directory, name):
         for element in itertools.chain.from_iterable([d.iterdir() for d in instance_dirs])  #
         if element.stem.startswith("data") and element.suffix == ".parquet"  #
     ], ignore_index=True)
-    distance_std_available = "distance_std" in df
+
+    # names of dependent variables used here
+    dependent_variables_needed: list[str] = [  #
+        "distance_q1",  #
+        "distance_q2",  #
+        "distance_q3",  #
+    ]
 
     # -----
     # Reading in the variables
@@ -143,33 +158,50 @@ def simple_shared_cartesian(directory, name):
     assert "cartesian" in variables_config
     cartesian_variables: list[str] = list(variables_config["cartesian"].keys())
 
-    # -----
-    # Including extra datapoints from '2026-09-24_11-58-12_n1_sims_scal'
-    if directory != N1_RESULTS_DIR:
-        assert distance_std_available
-        extra_df = pd.concat([  #
-            pd.read_parquet(element)  #
-            for element in N1_RESULTS_DIR.iterdir()  #
-            if element.stem.startswith("data") and element.suffix == ".parquet"  #
-        ], ignore_index=True)
-        extra_df = extra_df.drop(columns=["apply_scaling", "ct_path"])
-        extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
-        specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
-        #
-        df = df.drop(columns=["ct_path"])
-        df["xray_path"] = df["xray_path"].apply(lambda p: pathlib.Path(p).name)
-        #
-        df = pd.concat([df, specific_rows], ignore_index=True)
-        #
-        if "sim_metric" in cartesian_variables:
-            cartesian_variables.remove("sim_metric")
-        if "weighting_method" in cartesian_variables:
-            cartesian_variables.remove("weighting_method")
+    if "dependents" in variables_config:
+        dependent_variables_available = variables_config["dependents"]
+    else:
+        dependent_variables_available = [  #
+            "distance",  #
+            "distance_std",  #
+            "distance_q1",  #
+            "distance_q2",  #
+            "distance_q3",  #
+        ]
+    # check all needed are available
+    for name in dependent_variables_needed:
+        assert name in dependent_variables_available
+        dependent_variables_available.remove(name)
+    # drop unneeded dependent variables
+    df = df.drop(columns=dependent_variables_available)
+
+    if False:
+        # -----
+        # Including extra datapoints from '2026-09-24_11-58-12_n1_sims_scal'
+        if directory != N1_RESULTS_DIR:
+            assert distance_std_available
+            extra_df = pd.concat([  #
+                pd.read_parquet(element)  #
+                for element in N1_RESULTS_DIR.iterdir()  #
+                if element.stem.startswith("data") and element.suffix == ".parquet"  #
+            ], ignore_index=True)
+            extra_df = extra_df.drop(columns=["apply_scaling", "ct_path"])
+            extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
+            specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
+            #
+            df = df.drop(columns=["ct_path"])
+            df["xray_path"] = df["xray_path"].apply(lambda p: pathlib.Path(p).name)
+            #
+            df = pd.concat([df, specific_rows], ignore_index=True)
+            #
+            if "sim_metric" in cartesian_variables:
+                cartesian_variables.remove("sim_metric")
+            if "weighting_method" in cartesian_variables:
+                cartesian_variables.remove("weighting_method")
 
     variable_hierarchy: list[str] = ["weighting", "weight_alpha", "iterations_per_crop_update", "cropping",
-                                     "cropping_method", "truncation_percent", "apply_scaling",
-                                     "iterations_per_weight_update", "crop_expand", "mask", "desired_h_valid",
-                                     "xray_path"]  # most to least important
+        "cropping_method", "truncation_percent", "apply_scaling", "iterations_per_weight_update", "crop_expand", "mask",
+        "desired_h_valid", "xray_path"]  # most to least important
     variable_importances = {name: importance for importance, name in enumerate(variable_hierarchy)}
     cartesian_variables = sorted(  #
         cartesian_variables,  #
@@ -177,48 +209,50 @@ def simple_shared_cartesian(directory, name):
         reverse=True  #
     )
 
-    dependent_variables = ["distance"]
-    if distance_std_available:
-        dependent_variables.append("distance_std")
-
     czt: CartesianZippedTensors = dataframe_to_cartesian_zipped_tensors(  #
         df,  #
         cartesian_variables=cartesian_variables + ["iteration"],  #
-        dependent_variables=dependent_variables,  #
+        dependent_variables=dependent_variables_needed,  #
     )
 
     dependent_variable = "distance from gold-standard"
-    dependent_values = czt.dependent_variable_tensors["distance"]
-    dependent_errors = czt.dependent_variable_tensors["distance_std"] if distance_std_available else None
+    medians = czt.dependent_variable_tensors["distance_q2"]
+    q1s = czt.dependent_variable_tensors["distance_q1"]
+    q3s = czt.dependent_variable_tensors["distance_q3"]
 
     plots = cartesian_plots(  #
         cartesian_axes_values=czt.cartesian_axes_values,  #
         zipped_axis_values=czt.zipped_axis_values,  #
         dependent_variable=dependent_variable,  #
-        dependent_values=dependent_values,  #
-        dependent_errors=dependent_errors,  #
+        dependent_values=medians,  #
+        dependent_errors_p=q3s - medians,  #
+        dependent_errors_m=medians - q1s,  #
     )
 
-    with open(OUTPUT_DIR / f"{name}.yaml", 'w') as file:
+    with open(OUTPUT_DIR / f"{dataset_name}.yaml", 'w') as file:
         yaml.safe_dump(plots, file)
 
 
 def main():
-    if True:
-        # 1: sims_scal
-        simple_shared_cartesian(N1_RESULTS_DIR, "n1_sims_scal")
-    if True:
-        # 2: cropping
-        simple_shared_cartesian(N2_RESULTS_DIR, "n2_cropping")
-    if True:
-        # 3: weighting
-        simple_shared_cartesian(N3_RESULTS_DIR, "n3_weighting")
-    if True:
-        # 4: weighting grad
-        simple_shared_cartesian(N4_RESULTS_DIR, "n4_weighting_grad")
-    if True:
-        # 5: filtering
-        simple_shared_cartesian(N5_RESULTS_DIR, "n5_filtering")
+    if False:
+        if True:
+            # 1: sims_scal
+            simple_shared_cartesian(N1_RESULTS_DIR, "n1_sims_scal")
+        if True:
+            # 2: cropping
+            simple_shared_cartesian(N2_RESULTS_DIR, "n2_cropping")
+        if True:
+            # 3: weighting
+            simple_shared_cartesian(N3_RESULTS_DIR, "n3_weighting")
+        if True:
+            # 4: weighting grad
+            simple_shared_cartesian(N4_RESULTS_DIR, "n4_weighting_grad")
+        if True:
+            # 5: filtering
+            simple_shared_cartesian(N5_RESULTS_DIR, "n5_filtering")
+
+    # new runs from November 2026:
+    simple_shared_cartesian(NEW_TEST_RESULTS_DIR, "new_initial_test")
 
 
 if __name__ == "__main__":

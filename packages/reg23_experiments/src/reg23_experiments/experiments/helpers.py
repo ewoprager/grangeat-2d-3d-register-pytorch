@@ -81,7 +81,8 @@ def string_to_sim_met(  #
         "kernel_size": kernel_size,  #
         "llambda": llambda,  #
         "gradient_method": gradient_method,  #
-        "mi_bin_count": mi_bin_count,  #
+        "x_bins": mi_bin_count,  #
+        "y_bins": mi_bin_count,  #
         "dim": dim,  #
     }
     if name not in STRING_TO_SIM_MET:

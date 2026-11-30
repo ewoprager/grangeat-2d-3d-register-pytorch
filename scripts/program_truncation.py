@@ -102,7 +102,7 @@ def main(  #
             "particle_count": Constant(2000),  #
             "particle_initialisation_spread": Constant(2.5),  # Constant(2.5)
             "iteration_count": Constant(6),  #
-        })
+        }, dependent_variables=reg_experiment.dependent_variables)
 
         # X-ray choice determines the gold standard orientation, which drives h_linear:
         hardcoded_xray_names: list[str] = [  #
@@ -110,7 +110,7 @@ def main(  #
             # "level_090",  #
             #"up_000",  #
             # "up_090",  #
-            #"down_000",  #
+            # "down_000",  #
             # "down_090",  #
         ]
 

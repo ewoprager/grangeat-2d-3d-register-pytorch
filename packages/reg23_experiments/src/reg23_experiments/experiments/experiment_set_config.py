@@ -109,10 +109,10 @@ class Range(traitlets.HasTraits):
 
 class _ParametrisationGenerator(Iterable[tuple[str, dict[str, Any]]]):
     def __init__(  #
-            self,  #
-            values: dict[str, Constant | Cartesian | Zipped | Range],  #
-            space_sample_method: Literal["sobol"] = "sobol",  #
-            space_sample_count: int | None = None,  #
+        self,  #
+        values: dict[str, Constant | Cartesian | Zipped | Range],  #
+        space_sample_method: Literal["sobol"] = "sobol",  #
+        space_sample_count: int | None = None,  #
     ):
         # -----
         # Constant values
@@ -236,9 +236,10 @@ class ExperimentSetConfig(traitlets.HasTraits):
             traitlets.Instance(Zipped, allow_none=False),  #
         ]),  #
     )
+    dependent_variables: list[str] = traitlets.List(traitlets.Unicode(allow_none=False))
 
-    def __init__(self, values):
-        super().__init__(values=values)
+    def __init__(self, values, *, dependent_variables: list[str]):
+        super().__init__(values=values, dependent_variables=dependent_variables)
 
         zipped_variables = {k: v for k, v in values.items() if isinstance(v, Zipped)}
         assert len(zipped_variables) != 1, (
@@ -247,14 +248,14 @@ class ExperimentSetConfig(traitlets.HasTraits):
         if zipped_variables:
             zipped_n = len(next(iter(zipped_variables.values())).values)
             assert all(len(v.values) == zipped_n for v in
-                       zipped_variables.values()), "All zipped variables must be given the same number of values."
+                zipped_variables.values()), "All zipped variables must be given the same number of values."
             assert zipped_n > 1, "Zipped variables must be given at least two values."
 
     def iterable(  #
-            self,  #
-            *,  #
-            space_sample_method: Literal["sobol"] = "sobol",  #
-            space_sample_count: int | None = None,  #
+        self,  #
+        *,  #
+        space_sample_method: Literal["sobol"] = "sobol",  #
+        space_sample_count: int | None = None,  #
     ) -> _ParametrisationGenerator:
         return _ParametrisationGenerator(  #
             self.values,  #
@@ -284,6 +285,7 @@ class ExperimentSetConfig(traitlets.HasTraits):
                 for key, value in self.values.items()  #
                 if isinstance(value, Zipped)  #
             },  #
+            "dependents": self.dependent_variables,  #
         }
 
     @staticmethod
@@ -309,4 +311,8 @@ class ExperimentSetConfig(traitlets.HasTraits):
                 key: Zipped(value)  #
                 for key, value in variables["zipped"].items()  #
             }
-        return ExperimentSetConfig(config)
+        if "dependents" in variables:
+            dependent_variables = variables["dependents"]
+        else:
+            dependent_variables = []
+        return ExperimentSetConfig(config, dependent_variables=dependent_variables)
