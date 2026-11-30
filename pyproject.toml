@@ -33,3 +33,6 @@ members = ["packages/*"]
 reg23-core = { workspace = true }
 reg23-experiments = { workspace = true }
 reg23-app = { workspace = true }
+
+[tool.uv.extra-build-dependencies]
+reg23-core = [{ requirement = "torch", match-runtime = true }]

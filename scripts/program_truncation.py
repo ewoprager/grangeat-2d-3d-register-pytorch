@@ -18,8 +18,6 @@ from reg23_experiments.io.serialize import serialize_recursive
 from reg23_experiments.io.sitk import DCMSeriesInfo, find_ct_series
 from reg23_experiments.utils import logs_setup, pushover
 
-matplotlib.use("QtAgg")
-
 
 def acquire_ct_series_uid(ct_path: pathlib.Path) -> str | Error:
     series: dict[str, DCMSeriesInfo] | Error = find_ct_series(ct_path)
@@ -48,6 +46,9 @@ def main(  #
     fill_gaps: str | None = None,  #
     name: str | None = None,  #
 ):
+    if show:
+        matplotlib.use("QtAgg")  # only select a GUI backend when showing figures, so headless runs work
+
     torch.autograd.set_detect_anomaly(True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if xray_path is not None:
@@ -95,7 +96,7 @@ def main(  #
             "highpass_threshold": Constant(1.0),  # Zipped([1.0, 1.0, 1.0 / 10.0, 1.0 / 50.0]),  #
             # ----- registration
             "starting_distance": Constant(5.0),  #
-            "sample_count_per_distance": Constant(1),  #
+            "sample_count_per_distance": Constant(5),  #
             "load_starting_positions": Constant(True),  #
             # ----- PSO config
             "particle_count": Constant(2000),  #
@@ -107,9 +108,9 @@ def main(  #
         hardcoded_xray_names: list[str] = [  #
             "level_000",  #
             # "level_090",  #
-            "up_000",  #
+            #"up_000",  #
             # "up_090",  #
-            "down_000",  #
+            #"down_000",  #
             # "down_090",  #
         ]
 
