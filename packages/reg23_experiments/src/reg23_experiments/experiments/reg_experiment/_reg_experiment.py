@@ -344,5 +344,13 @@ def reg_experiment(  #
     })
 
 
+reg_experiment.dependent_variables = [  #
+    "distance",  #
+    "distance_std",  #
+    "distance_q1",  #
+    "distance_q2",  #
+    "distance_q3",  #
+]
+
 # Check that the `reg_experiment` function adheres to the Experiment type
 _: Experiment[ExperimentParametrisation] = reg_experiment
