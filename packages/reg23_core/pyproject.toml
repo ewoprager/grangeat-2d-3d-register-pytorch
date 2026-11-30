@@ -43,13 +43,16 @@ requires = [
 build-backend = "setuptools.build_meta"
 
 [tool.uv]
-# the project is re-built when any of the following globbed files are modified
+# the project is re-built when any of the following globbed files of environment variables are modified
 cache-keys = [
     { file = "pyproject.toml" },
     { file = "setup.py" },
     { file = "src/backend/**/*.h" },
     { file = "src/backend/**/*.cpp" },
     { file = "src/backend/**/*.cu" },
+    { env = "FORCE_CUDA" },
+    { env = "CUDA_HOME" },
+    { env = "TORCH_CUDA_ARCH_LIST" },
 ]
 # conflicts between optional dependencies are stated so that uv doesn't try to install them by default and complain
 conflicts = [
