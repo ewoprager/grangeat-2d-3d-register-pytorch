@@ -6,13 +6,13 @@ import pandas as pd
 import torch
 
 __all__ = ["get_axis_values_if_dataframe_rectangular_over_columns", "dataframe_rectangular_columns_to_tensor",
-           "dataframe_to_cartesian_zipped_tensors", "CartesianZippedTensors"]
+    "dataframe_to_cartesian_zipped_tensors", "CartesianZippedTensors"]
 
 logger = logging.getLogger(__name__)
 
 
 def get_axis_values_if_dataframe_rectangular_over_columns(  #
-        df: pd.DataFrame, *, columns: list[str]) -> (list[np.ndarray] | None):
+    df: pd.DataFrame, *, columns: list[str]) -> (list[np.ndarray] | None):
     # full MultiIndex for unique values
     full_index = pd.MultiIndex.from_product([df[col].unique().tolist() for col in columns], names=columns)
     # multiIndex from the data
@@ -60,12 +60,12 @@ def dataframe_rectangular_columns_to_tensor(df: pd.DataFrame, *, ordered_axes: l
 
 class CartesianZippedTensors:
     def __init__(  #
-            self,  #
-            *,  #
-            dependent_variable_tensors: dict[str, torch.Tensor],  #
-            cartesian_axes_values: list[tuple[str, np.ndarray]],  #
-            zipped_axis_values: list[tuple[str, np.ndarray]],  #
-            constant_values: dict[str, Any],  #
+        self,  #
+        *,  #
+        dependent_variable_tensors: dict[str, torch.Tensor],  #
+        cartesian_axes_values: list[tuple[str, np.ndarray]],  #
+        zipped_axis_values: list[tuple[str, np.ndarray]],  #
+        constant_values: dict[str, Any],  #
     ):
         # there must be at least one dependent variable
         assert len(dependent_variable_tensors) > 0
@@ -111,10 +111,10 @@ class CartesianZippedTensors:
         return self._constant_values
 
     def collapse(  #
-            self,  #
-            variable: str,  #
-            *,  #
-            method: Literal["take_last", "mean"],  #
+        self,  #
+        variable: str,  #
+        *,  #
+        method: Literal["take_last", "mean"],  #
     ) -> 'CartesianZippedTensors':
         try:
             cart_index = [t[0] for t in self.cartesian_axes_values].index(variable)
@@ -169,10 +169,10 @@ class CartesianZippedTensors:
 
 
 def dataframe_to_cartesian_zipped_tensors(  #
-        df: pd.DataFrame,  #
-        *,  #
-        cartesian_variables: list[str],  #
-        dependent_variables: list[str],  #
+    df: pd.DataFrame,  #
+    *,  #
+    cartesian_variables: list[str],  #
+    dependent_variables: list[str],  #
 ) -> CartesianZippedTensors:
     # Remove constant variables
     constant_values = df.loc[:, df.nunique(dropna=False) == 1].iloc[0].to_dict()
@@ -181,7 +181,7 @@ def dataframe_to_cartesian_zipped_tensors(  #
 
     # Construct a MultiIndex from the values in the Cartesian columns
     cartesian_index = pd.MultiIndex.from_product([df[v].unique() for v in cartesian_variables],
-                                                 names=cartesian_variables)
+        names=cartesian_variables)
 
     # Find potentially zipped variables
     zipped_variables: list[str] = [  #
@@ -233,9 +233,10 @@ def dataframe_to_cartesian_zipped_tensors(  #
     axes_lengths = cartesian_axes_lengths + [-1] if zipped_variables else cartesian_axes_lengths
 
     # convert the DataFrame to a flat tensor for each dependent variables and view with the lengths of each axis
-    tensors = {v: torch.from_numpy(df[v].to_numpy()).view(*axes_lengths)  #
-               for v in dependent_variables  #
-               }
+    tensors = {  #
+        v: torch.from_numpy(df[v].to_numpy()).view(*axes_lengths)  #
+        for v in dependent_variables  #
+    }
 
     return CartesianZippedTensors(  #
         dependent_variable_tensors=tensors,  #

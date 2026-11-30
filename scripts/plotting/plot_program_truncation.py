@@ -28,11 +28,11 @@ theta_cache = dict()
 
 
 def ct_xray_to_h_linear(  #
-        *,  #
-        saved_transformations: pd.DataFrame,  #
-        xray_path: str | pathlib.Path,  #
-        ct_path: str | pathlib.Path,  #
-        ct_series_uid: str,  #
+    *,  #
+    saved_transformations: pd.DataFrame,  #
+    xray_path: str | pathlib.Path,  #
+    ct_path: str | pathlib.Path,  #
+    ct_series_uid: str,  #
 ) -> float:
     # CT
     ct_key = str(ct_path) + ct_series_uid
@@ -63,21 +63,21 @@ def save_legend_figure(axes, path: pathlib.Path) -> None:
     handles, labels = axes.get_legend_handles_labels()
     legend_fig = plt.figure(figsize=(2, 2))
     legend = legend_fig.legend(handles, labels, loc="center", ncol=1,  # or however many columns you want
-                               frameon=False)
+        frameon=False)
     legend_fig.canvas.draw()
     legend_fig.savefig(path, bbox_inches="tight", bbox_extra_artists=[legend], )
 
 
 def grid_of_plots_figure(  #
-        *,  #
-        cartesian_axes_values: list[tuple[str, np.ndarray]],  #
-        zipped_axis_values: list[tuple[str, np.ndarray]],  #
-        dependent_variable: str,  #
-        dependent_values: torch.Tensor,  #
-        dependent_errors: torch.Tensor | None = None,  #
-        dense: bool = False,  #
-        ylim: tuple[float, float] | None = None,  #
-        legend: bool = True,  #
+    *,  #
+    cartesian_axes_values: list[tuple[str, np.ndarray]],  #
+    zipped_axis_values: list[tuple[str, np.ndarray]],  #
+    dependent_variable: str,  #
+    dependent_values: torch.Tensor,  #
+    dependent_errors: torch.Tensor | None = None,  #
+    dense: bool = False,  #
+    ylim: tuple[float, float] | None = None,  #
+    legend: bool = True,  #
 ) -> tuple[Figure, np.ndarray]:
     axes_threshold = -1 if zipped_axis_values else -2
     # check arguments
@@ -116,7 +116,7 @@ def grid_of_plots_figure(  #
                 dependent_index = axis_index + (slice(None), i)
                 line_label = ";".join(  #
                     f"{var}={var_to_string(var, val)}"  #
-                    for var, val in zip(zipped_variables, zipped_values)  #
+                        for var, val in zip(zipped_variables, zipped_values)  #
                 )
                 axes[axis_index].plot(  #
                     x_values,  #
@@ -207,15 +207,15 @@ def grid_of_plots_figure(  #
 
 
 def plot_grid_figures(  #
-        *,  #
-        cartesian_axes_values: list[tuple[str, np.ndarray]],  #
-        zipped_axis_values: list[tuple[str, np.ndarray]],  #
-        dependent_variable: str,  #
-        dependent_values: torch.Tensor,  #
-        dependent_errors: torch.Tensor | None = None,  #
-        dense: bool = False,  #
-        save_to: pathlib.Path | None = None,  #
-        legend_separate: bool = False,  #
+    *,  #
+    cartesian_axes_values: list[tuple[str, np.ndarray]],  #
+    zipped_axis_values: list[tuple[str, np.ndarray]],  #
+    dependent_variable: str,  #
+    dependent_values: torch.Tensor,  #
+    dependent_errors: torch.Tensor | None = None,  #
+    dense: bool = False,  #
+    save_to: pathlib.Path | None = None,  #
+    legend_separate: bool = False,  #
 ) -> None:
     axes_threshold = -3 if zipped_axis_values else -4
 
@@ -269,7 +269,7 @@ def plot_grid_figures(  #
         if save_to is not None:
             fig.savefig(save_to / ("_".join(  #
                 f"{cartesian_axes_values[i][0]}-{j}"  #
-                for i, j in enumerate([k for k, _ in index_value_pairs])  #
+                    for i, j in enumerate([k for k, _ in index_value_pairs])  #
             ) + ".pgf"))
     if legend_separate:
         save_legend_figure(axes.flatten()[0], save_to / "legend.pgf")
@@ -277,9 +277,9 @@ def plot_grid_figures(  #
 
 
 def convergence_curve_to_accuracy(  #
-        distances: torch.Tensor,  #
-        distance_stds: torch.Tensor,  #
-        iteration_dim: int,  #
+    distances: torch.Tensor,  #
+    distance_stds: torch.Tensor,  #
+    iteration_dim: int,  #
 ) -> torch.Tensor:
     index = [slice(None)] * distances.ndim
     index[iteration_dim] = -1
@@ -287,12 +287,12 @@ def convergence_curve_to_accuracy(  #
 
 
 def main(  #
-        *,  #
-        load_dir: pathlib.Path,  #
-        which_datasets: list[str],  #
-        display: bool,  #
-        save_to: pathlib.Path | None,  #
-        analysis_format: bool,  #
+    *,  #
+    load_dir: pathlib.Path,  #
+    which_datasets: list[str],  #
+    display: bool,  #
+    save_to: pathlib.Path | None,  #
+    analysis_format: bool,  #
 ) -> None:
     assert load_dir.is_dir()
     if save_to is not None:
@@ -326,8 +326,19 @@ def main(  #
         for element in itertools.chain.from_iterable([d.iterdir() for d in instance_dirs])  #
         if element.stem.startswith("data") and element.suffix == ".parquet"  #
     ], ignore_index=True)
-    distance_std_available = "distance_std" in df
-    crop_size_available = "crop_width" in df and "crop_height" in df
+
+    optional_dependent_variables: list[str] = [  #
+        "distance_std",  #
+        "distance_q1",  #
+        "distance_q2",  #
+        "distance_q3",  #
+        "crop_width",  #
+        "crop_height",  #
+    ]
+    optional_dependent_variables: dict[str, bool] = {  #
+        name: name in df  #
+        for name in optional_dependent_variables  #
+    }
 
     if False:
         # -----
@@ -360,35 +371,35 @@ def main(  #
     # cartesian_variables.append("xray_path")
     ## !!!
 
-    # -----
-    # Including extra datapoints from '2026-09-24_11-58-12_n1_sims_scal'
-    extra_dir = pathlib.Path("experimental_results/program_truncation") / "2026-09-24_11-58-12_n1_sims_scal"
-    if extra_dir not in instance_dirs:
-        assert not crop_size_available
-        assert distance_std_available
-        extra_df = pd.concat([  #
-            pd.read_parquet(element)  #
-            for element in extra_dir.iterdir()  #
-            if element.stem.startswith("data") and element.suffix == ".parquet"  #
-        ], ignore_index=True)
-        extra_df = extra_df.drop(columns=["apply_scaling", "ct_path"])
-        extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
-        specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
-        #
-        df = df.drop(columns=["ct_path"])
-        df["xray_path"] = df["xray_path"].apply(lambda p: pathlib.Path(p).name)
-        #
-        df = pd.concat([df, specific_rows], ignore_index=True)
-        #
-        if "sim_metric" in cartesian_variables:
-            cartesian_variables.remove("sim_metric")
-        if "weighting_method" in cartesian_variables:
-            cartesian_variables.remove("weighting_method")
+    if False:
+        # -----
+        # Including extra datapoints from '2026-09-24_11-58-12_n1_sims_scal'
+        extra_dir = pathlib.Path("experimental_results/program_truncation") / "2026-09-24_11-58-12_n1_sims_scal"
+        if extra_dir not in instance_dirs:
+            assert not crop_size_available
+            assert distance_std_available
+            extra_df = pd.concat([  #
+                pd.read_parquet(element)  #
+                for element in extra_dir.iterdir()  #
+                if element.stem.startswith("data") and element.suffix == ".parquet"  #
+            ], ignore_index=True)
+            extra_df = extra_df.drop(columns=["apply_scaling", "ct_path"])
+            extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
+            specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
+            #
+            df = df.drop(columns=["ct_path"])
+            df["xray_path"] = df["xray_path"].apply(lambda p: pathlib.Path(p).name)
+            #
+            df = pd.concat([df, specific_rows], ignore_index=True)
+            #
+            if "sim_metric" in cartesian_variables:
+                cartesian_variables.remove("sim_metric")
+            if "weighting_method" in cartesian_variables:
+                cartesian_variables.remove("weighting_method")
 
     variable_hierarchy: list[str] = ["starting_distance", "sim_metric", "weighting", "weight_alpha", "weighting_method",
-                                     "iterations_per_crop_update", "cropping", "cropping_method", "apply_scaling",
-                                     "iterations_per_weight_update", "crop_expand", "mask", "downsample_level",
-                                     "truncation_percent", "xray_path"]  # most to least important
+        "iterations_per_crop_update", "cropping", "cropping_method", "apply_scaling", "iterations_per_weight_update",
+        "crop_expand", "mask", "downsample_level", "truncation_percent", "xray_path"]  # most to least important
     variable_importances = {name: importance for importance, name in enumerate(variable_hierarchy)}
     cartesian_variables = sorted(  #
         cartesian_variables,  #
@@ -396,12 +407,11 @@ def main(  #
         reverse=True  #
     )
 
-    dependent_variables = ["distance"]
-    if distance_std_available:
-        dependent_variables.append("distance_std")
-
-    if crop_size_available:
-        df = df.drop(columns=["crop_width", "crop_height"])
+    dependent_variables = ["distance"] + [  #
+        name  #
+        for name, present in optional_dependent_variables.items()  #
+        if present  #
+    ]
 
     czt: CartesianZippedTensors = dataframe_to_cartesian_zipped_tensors(  #
         df,  #
@@ -415,7 +425,8 @@ def main(  #
             zipped_axis_values=czt.zipped_axis_values,  #
             dependent_variable="distance from gold standard",  #
             dependent_values=czt.dependent_variable_tensors["distance"],  #
-            dependent_errors=czt.dependent_variable_tensors["distance_std"] if distance_std_available else None,  #
+            dependent_errors=czt.dependent_variable_tensors["distance_std"] if optional_dependent_variables[
+                "distance_std"] else None,  #
             dense=dense,  #
         )
     else:
@@ -508,7 +519,7 @@ def main(  #
             if save_to is not None:
                 fig.savefig(save_to / ("_".join(  #
                     f"{new_axis_values[i][0]}-{j}"  #
-                    for i, j in enumerate([k for k, _ in index_value_pairs])  #
+                        for i, j in enumerate([k for k, _ in index_value_pairs])  #
                 ) + ".pgf"))
         plt.show()
 
@@ -556,15 +567,15 @@ if __name__ == "__main__":
     # parse arguments
     parser = argparse.ArgumentParser(description="", epilog="")
     parser.add_argument("-l", "--load-dir", type=str, default="experimental_results/program_truncation",
-                        help="Directory in which to find the data files.")
+        help="Directory in which to find the data files.")
     parser.add_argument("-w", "--which-datasets", type=str, nargs='+',
-                        help="Which datasets to plot, given as timestamps in the format "
-                             "'YYYY-MM-DD_hh-mm-ss'. If not provided, the latest dataset will be used.")
+        help="Which datasets to plot, given as timestamps in the format "
+             "'YYYY-MM-DD_hh-mm-ss'. If not provided, the latest dataset will be used.")
     parser.add_argument("-s", "--save-to", type=str, default=None,
-                        help="Set a directory in which to save the resulting figures.")
+        help="Set a directory in which to save the resulting figures.")
     parser.add_argument("-d", "--display", action="store_true", help="Display/plot the resulting data.")
     parser.add_argument("-a", "--analysis", action="store_true",
-                        help="Format the plots for analysis, rather than PGF plot generation.")
+        help="Format the plots for analysis, rather than PGF plot generation.")
     args = parser.parse_args()
 
     main(  #
