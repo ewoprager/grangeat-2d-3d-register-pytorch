@@ -327,7 +327,7 @@ def main(  #
         if element.stem.startswith("data") and element.suffix == ".parquet"  #
     ], ignore_index=True)
 
-    optional_dependent_variables: list[str] = [  #
+    dependent_variables: list[str] = [  #
         "distance_std",  #
         "distance_q1",  #
         "distance_q2",  #
@@ -335,9 +335,9 @@ def main(  #
         "crop_width",  #
         "crop_height",  #
     ]
-    optional_dependent_variables: dict[str, bool] = {  #
+    opt_dependents: dict[str, bool] = {  #
         name: name in df  #
-        for name in optional_dependent_variables  #
+        for name in dependent_variables  #
     }
 
     if False:
@@ -409,7 +409,7 @@ def main(  #
 
     dependent_variables = ["distance"] + [  #
         name  #
-        for name, present in optional_dependent_variables.items()  #
+        for name, present in opt_dependents.items()  #
         if present  #
     ]
 
@@ -420,13 +420,29 @@ def main(  #
     )
 
     if True:
+        median = True
+        if median and opt_dependents["distance_q2"]:
+            logger.info("Plotting median and inter-quartile range.")
+            dependent_values = czt.dependent_variable_tensors["distance_q2"]
+            if opt_dependents["distance_q1"] and opt_dependents["distance_q3"]:
+                dependent_errors = 0.5 * (
+                        czt.dependent_variable_tensors["distance_q3"] - czt.dependent_variable_tensors["distance_q1"])
+            else:
+                dependent_errors = None
+        else:
+            logger.info("Plotting mean and one standard deviation either side.")
+            dependent_values = czt.dependent_variable_tensors["distance"]
+            if opt_dependents["distance_std"]:
+                dependent_errors = czt.dependent_variable_tensors["distance_std"]
+            else:
+                dependent_errors = None
+
         plot_grid_figures(  #
             cartesian_axes_values=czt.cartesian_axes_values,  #
             zipped_axis_values=czt.zipped_axis_values,  #
             dependent_variable="distance from gold standard",  #
-            dependent_values=czt.dependent_variable_tensors["distance"],  #
-            dependent_errors=czt.dependent_variable_tensors["distance_std"] if optional_dependent_variables[
-                "distance_std"] else None,  #
+            dependent_values=dependent_values,  #
+            dependent_errors=dependent_errors,  #
             dense=dense,  #
         )
     else:
