@@ -261,14 +261,20 @@ def mutual_information(  #
 
     A weighting tensor can optionally be given to afford more importance to some values than others.
 
+    Values with zero weight are ignored entirely, including when determining the range covered by the bins. Zero is
+    returned where the mutual information is undefined: where all weights are zero, or where any value with non-zero
+    weight is not finite.
+
     :param xs:
     :param ys:
-    :param weights: (optional) a tensor with which to weight the evaluation
+    :param weights: (optional) a tensor of non-negative values with which to weight the evaluation
     :param dim: (default: all) dimensions along which to calculate the MI; all dimensions are used if not given
     :param x_bins: (default: 64) The number of equally-spaced bins in which to bin the values in xs
     :param y_bins: (default: 64) The number of equally-spaced bins in which to bin the values in ys
-    :return:
+    :return: The mutual information in nats
     """
+    if x_bins < 2 or y_bins < 2:
+        raise ValueError(f"At least 2 bins are required along each axis; got x_bins={x_bins}, y_bins={y_bins}.")
     if weights is None:
         xs, ys = _broadcast_together(xs, ys)
     else:
@@ -278,19 +284,27 @@ def mutual_information(  #
     # determine the size of the returned value
     ret_size = torch.Size([s for i, s in enumerate(size) if i not in dim])
     ret_dims = torch.Size([i for i in range(len(size)) if i not in dim])
-    # filtering out ZNCC calculations where fewer than 2 value pairs are being used
-    if weights is not None:
-        exclude_mask = weights.count_nonzero(dim=dim) < 2
-        if (exclude_mask.numel() - exclude_mask.count_nonzero()) < 1:
-            return torch.zeros(ret_size, dtype=dtype, device=device)
+    # only values with non-zero weight take part
+    included = torch.ones_like(xs, dtype=torch.bool) if weights is None else weights > 0
+    finite = xs.isfinite() & ys.isfinite()
+    invalid_mask = (included & ~finite).sum(dim=dim) > 0
+    included = included & finite
+    # replace the ignored values so that they can't produce non-finite values or gradients
+    xs = torch.where(included, xs, 0.0)
+    ys = torch.where(included, ys, 0.0)
 
-    x_min = xs.amin(dim=dim, keepdim=True)
-    x_max = xs.amax(dim=dim, keepdim=True)
-    y_min = ys.amin(dim=dim, keepdim=True)
-    y_max = ys.amax(dim=dim, keepdim=True)
+    def fractional_bins(values: torch.Tensor, bin_count: int) -> torch.Tensor:
+        lower = torch.where(included, values, torch.inf).amin(dim=dim, keepdim=True)
+        upper = torch.where(included, values, -torch.inf).amax(dim=dim, keepdim=True)
+        # if no values are included, `lower` is inf
+        lower = torch.where(lower.isfinite(), lower, 0.0)
+        # if the values are constant (or none are included), avoid dividing by zero; everything goes in one bin
+        extent = torch.where(upper > lower, upper - lower, 1.0)
+        # clamping because ignored values may lie outside the range
+        return ((values - lower) / extent * (bin_count - 1)).clamp(min=0.0, max=bin_count - 1)
 
-    x_bins_f = (xs - x_min) / (x_max - x_min) * (x_bins - 1)
-    y_bins_f = (ys - y_min) / (y_max - y_min) * (y_bins - 1)
+    x_bins_f = fractional_bins(xs, x_bins)
+    y_bins_f = fractional_bins(ys, y_bins)
 
     # moving the chosen dimensions to the back and flattening them
     x_bins_f = x_bins_f.permute(*ret_dims, *dim).flatten(start_dim=-len(dim))
@@ -330,10 +344,18 @@ def mutual_information(  #
     hist.scatter_add_(-1, bins_11, contributions_11)
     hist = hist.reshape(*ret_size, x_bins, y_bins)
 
-    p = hist / hist.sum(dim=(-2, -1), keepdim=True)
-    px = p.sum(dim=-2, keepdim=True)
-    py = p.sum(dim=-1, keepdim=True)
-    return (p * (p / (px * py)).log()).nan_to_num().sum(dim=(-2, -1))
+    total = hist.sum(dim=(-2, -1), keepdim=True)
+    p = hist / torch.where(total > 0.0, total, 1.0)
+    px = p.sum(dim=-1, keepdim=True)
+    py = p.sum(dim=-2, keepdim=True)
+
+    # clamping keeps the values and gradients finite for empty bins; taking the logs separately avoids `px * py`
+    # underflowing to zero
+    def safe_log(t: torch.Tensor) -> torch.Tensor:
+        return t.clamp_min(torch.finfo(dtype).tiny).log()
+
+    ret = (p * (safe_log(p) - safe_log(px) - safe_log(py))).sum(dim=(-2, -1))
+    return torch.where(invalid_mask, 0.0, ret)
 
 
 if False:
