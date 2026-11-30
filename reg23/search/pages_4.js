@@ -1,4 +1,7 @@
 var searchData=
 [
-  ['grangeat_20based_202d_203d_20image_20registration_0',['Grangeat-based 2D/3D image registration',['../index.html',1,'']]]
+  ['cartesian_20coordinates_0',['Cartesian coordinates',['../conventions.html#autotoc_md3',1,'']]],
+  ['conventions_1',['Conventions',['../conventions.html',1,'']]],
+  ['conventions_2',['Implementation conventions',['../conventions.html#autotoc_md2',1,'']]],
+  ['coordinates_3',['coordinates',['../conventions.html#autotoc_md3',1,'Cartesian coordinates'],['../conventions.html#autotoc_md6',1,'Polar coordinates'],['../conventions.html#autotoc_md7',1,'Spherical coordinates']]]
 ];

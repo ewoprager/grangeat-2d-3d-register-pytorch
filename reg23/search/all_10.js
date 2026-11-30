@@ -4,7 +4,7 @@ var searchData=
   ['phi_5frange_5flow_1',['PHI_RANGE_LOW',['../classreg23_1_1SinogramClassic3D.html#a6013d25cb8e7c12c2365857bc5e9cb35',1,'reg23::SinogramClassic3D']]],
   ['polar_20coordinates_2',['Polar coordinates',['../conventions.html#autotoc_md6',1,'']]],
   ['project_5fdrr_3',['project_drr',['../namespacereg23__core_1_1ops.html#a4860c7533107b1bd18a57947b410b9b5',1,'reg23_core::ops']]],
-  ['project_5fdrr_5fbackward_4',['project_drr_backward',['../namespacereg23__core_1_1ops.html#a0527485db30570b69394e3cb36e30a02',1,'reg23_core.ops.project_drr_backward()'],['../namespacereg23__core_1_1autograd.html#ae445d9c43c54ada0fe43f7ba3537ac20',1,'reg23_core.autograd.project_drr_backward()']]],
+  ['project_5fdrr_5fbackward_4',['project_drr_backward',['../namespacereg23__core_1_1autograd.html#ae445d9c43c54ada0fe43f7ba3537ac20',1,'reg23_core.autograd.project_drr_backward()'],['../namespacereg23__core_1_1ops.html#a0527485db30570b69394e3cb36e30a02',1,'reg23_core.ops.project_drr_backward(torch.Tensor volume, torch.Tensor voxel_spacing, torch.Tensor homography_matrix_inverse, float source_distance, int output_width, int output_height, torch.Tensor output_offset, torch.Tensor detector_spacing, torch.Tensor d_loss_d_drr)']]],
   ['project_5fdrr_5fcuboid_5fmask_5',['project_drr_cuboid_mask',['../namespacereg23__core_1_1ops.html#a559715523a36f5b433a24fb01179ad14',1,'reg23_core::ops']]],
   ['project_5fdrr_5fcuboid_5fmasks_5fbatched_6',['project_drr_cuboid_masks_batched',['../namespacereg23__core_1_1ops.html#a3f13f6e1b7d625206f206bc52e9cf7aa',1,'reg23_core::ops']]],
   ['project_5fdrr_5fsetup_5fcontext_7',['project_drr_setup_context',['../namespacereg23__core_1_1autograd.html#a926be9d133fe3effe1c05fc44a87ac83',1,'reg23_core::autograd']]],

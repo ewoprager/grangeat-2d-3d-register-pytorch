@@ -2,7 +2,7 @@ var indexSectionsWithContent =
 {
   0: "23_abcdefghilmnoprstuvwxyz",
   1: "cglprstv",
-  2: "r",
+  2: "br",
   3: "_acgmoprstv",
   4: "_abcdfghilmnoprstuvwxyz",
   5: "_cdfghilmopst",
@@ -11,7 +11,7 @@ var indexSectionsWithContent =
   8: "chwz",
   9: "_",
   10: "dfgprst",
-  11: "23bcgir"
+  11: "23abcgimnprst"
 };
 
 var indexSectionNames =

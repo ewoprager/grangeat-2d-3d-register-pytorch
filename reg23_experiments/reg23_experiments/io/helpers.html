@@ -31,19 +31,16 @@
             <h2>API Documentation</h2>
                 <ul class="memberlist">
             <li>
+                    <a class="function" href="#slice_files_from_one">slice_files_from_one</a>
+            </li>
+            <li>
                     <a class="function" href="#deterministic_hash_string">deterministic_hash_string</a>
             </li>
             <li>
-                    <a class="function" href="#deterministic_hash_int">deterministic_hash_int</a>
+                    <a class="function" href="#contents_based_hash">contents_based_hash</a>
             </li>
             <li>
-                    <a class="function" href="#deterministic_hash_type">deterministic_hash_type</a>
-            </li>
-            <li>
-                    <a class="function" href="#deterministic_hash_combo">deterministic_hash_combo</a>
-            </li>
-            <li>
-                    <a class="function" href="#deterministic_hash_sinogram">deterministic_hash_sinogram</a>
+                    <a class="function" href="#contents_based_hash_slices">contents_based_hash_slices</a>
             </li>
     </ul>
 
@@ -68,42 +65,104 @@
 
                         <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos"> 1</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 </span><span id="L-2"><a href="#L-2"><span class="linenos"> 2</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
-</span><span id="L-3"><a href="#L-3"><span class="linenos"> 3</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Type</span>
+</span><span id="L-3"><a href="#L-3"><span class="linenos"> 3</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span>
 </span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a>
-</span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">reg23_experiments.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">sinogram</span>
-</span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a>
-</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;deterministic_hash_string&quot;</span><span class="p">,</span> <span class="s2">&quot;deterministic_hash_int&quot;</span><span class="p">,</span> <span class="s2">&quot;deterministic_hash_type&quot;</span><span class="p">,</span> <span class="s2">&quot;deterministic_hash_combo&quot;</span><span class="p">,</span>
-</span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a>           <span class="s2">&quot;deterministic_hash_sinogram&quot;</span><span class="p">]</span>
+</span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">SimpleITK</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sitk</span>
+</span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">yaml</span>
+</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">platformdirs</span><span class="w"> </span><span class="kn">import</span> <span class="n">user_cache_dir</span>
+</span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
 </span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a>
-</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">reg23_experiments.data.structs</span><span class="w"> </span><span class="kn">import</span> <span class="n">Error</span>
 </span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a>
-</span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a>
-</span><span id="L-13"><a href="#L-13"><span class="linenos">13</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_string</span><span class="p">(</span><span class="n">string</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="L-14"><a href="#L-14"><span class="linenos">14</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;slice_files_from_one&quot;</span><span class="p">,</span> <span class="s2">&quot;deterministic_hash_string&quot;</span><span class="p">,</span> <span class="s2">&quot;contents_based_hash&quot;</span><span class="p">,</span> <span class="s2">&quot;contents_based_hash_slices&quot;</span><span class="p">]</span>
+</span><span id="L-13"><a href="#L-13"><span class="linenos">13</span></a>
+</span><span id="L-14"><a href="#L-14"><span class="linenos">14</span></a><span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 </span><span id="L-15"><a href="#L-15"><span class="linenos">15</span></a>
 </span><span id="L-16"><a href="#L-16"><span class="linenos">16</span></a>
-</span><span id="L-17"><a href="#L-17"><span class="linenos">17</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_int</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="L-18"><a href="#L-18"><span class="linenos">18</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">to_bytes</span><span class="p">(</span><span class="mi">64</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
-</span><span id="L-19"><a href="#L-19"><span class="linenos">19</span></a>
-</span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a>
-</span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_type</span><span class="p">(</span><span class="n">tp</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="L-22"><a href="#L-22"><span class="linenos">22</span></a>    <span class="n">string</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="si">{}</span><span class="s2">.</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">tp</span><span class="o">.</span><span class="vm">__module__</span><span class="p">,</span> <span class="n">tp</span><span class="o">.</span><span class="vm">__qualname__</span><span class="p">)</span>
-</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a>    <span class="k">return</span> <span class="n">deterministic_hash_string</span><span class="p">(</span><span class="n">string</span><span class="p">)</span>
-</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a>
+</span><span id="L-17"><a href="#L-17"><span class="linenos">17</span></a><span class="k">def</span><span class="w"> </span><span class="nf">slice_files_from_one</span><span class="p">(</span><span class="n">a_slice_file_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">]:</span>
+</span><span id="L-18"><a href="#L-18"><span class="linenos">18</span></a>    <span class="n">suffix</span> <span class="o">=</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">suffix</span>
+</span><span id="L-19"><a href="#L-19"><span class="linenos">19</span></a>    <span class="n">directory</span> <span class="o">=</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">parent</span>
+</span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a>    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>  <span class="c1">#</span>
+</span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a>        <span class="n">e</span>  <span class="c1">#</span>
+</span><span id="L-22"><a href="#L-22"><span class="linenos">22</span></a>            <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">directory</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span>  <span class="c1">#</span>
+</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a>            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="n">suffix</span>  <span class="c1">#</span>
+</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a>    <span class="p">)</span>
 </span><span id="L-25"><a href="#L-25"><span class="linenos">25</span></a>
-</span><span id="L-26"><a href="#L-26"><span class="linenos">26</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_combo</span><span class="p">(</span><span class="o">*</span><span class="n">hex_digests</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="L-27"><a href="#L-27"><span class="linenos">27</span></a>    <span class="n">combined</span> <span class="o">=</span> <span class="sa">b</span><span class="s1">&#39;&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hex_digests</span><span class="p">)</span>
-</span><span id="L-28"><a href="#L-28"><span class="linenos">28</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">combined</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="L-26"><a href="#L-26"><span class="linenos">26</span></a>
+</span><span id="L-27"><a href="#L-27"><span class="linenos">27</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_string</span><span class="p">(</span><span class="n">string</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="L-28"><a href="#L-28"><span class="linenos">28</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 </span><span id="L-29"><a href="#L-29"><span class="linenos">29</span></a>
 </span><span id="L-30"><a href="#L-30"><span class="linenos">30</span></a>
-</span><span id="L-31"><a href="#L-31"><span class="linenos">31</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_sinogram</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sinogram_type</span><span class="p">:</span> <span class="n">Type</span><span class="p">[</span><span class="n">sinogram</span><span class="o">.</span><span class="n">SinogramType</span><span class="p">],</span> <span class="n">sinogram_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="L-32"><a href="#L-32"><span class="linenos">32</span></a>                                <span class="n">downsample_factor</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="L-33"><a href="#L-33"><span class="linenos">33</span></a>    <span class="k">return</span> <span class="n">deterministic_hash_combo</span><span class="p">(</span><span class="n">deterministic_hash_string</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">deterministic_hash_type</span><span class="p">(</span><span class="n">sinogram_type</span><span class="p">),</span>
-</span><span id="L-34"><a href="#L-34"><span class="linenos">34</span></a>                                    <span class="n">deterministic_hash_int</span><span class="p">(</span><span class="n">sinogram_size</span><span class="p">),</span> <span class="n">deterministic_hash_int</span><span class="p">(</span><span class="n">downsample_factor</span><span class="p">))</span>
+</span><span id="L-31"><a href="#L-31"><span class="linenos">31</span></a><span class="k">def</span><span class="w"> </span><span class="nf">contents_based_hash</span><span class="p">(</span><span class="n">image</span><span class="p">:</span> <span class="n">sitk</span><span class="o">.</span><span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="L-32"><a href="#L-32"><span class="linenos">32</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">sitk</span><span class="o">.</span><span class="n">GetArrayViewFromImage</span><span class="p">(</span><span class="n">image</span><span class="p">))</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;B&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="L-33"><a href="#L-33"><span class="linenos">33</span></a>
+</span><span id="L-34"><a href="#L-34"><span class="linenos">34</span></a>
+</span><span id="L-35"><a href="#L-35"><span class="linenos">35</span></a><span class="k">def</span><span class="w"> </span><span class="nf">contents_based_hash_slices</span><span class="p">(</span><span class="n">a_slice_file_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Error</span><span class="p">:</span>
+</span><span id="L-36"><a href="#L-36"><span class="linenos">36</span></a>    <span class="c1"># Get all the slice files</span>
+</span><span id="L-37"><a href="#L-37"><span class="linenos">37</span></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="L-38"><a href="#L-38"><span class="linenos">38</span></a>        <span class="k">return</span> <span class="n">Error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;File &#39;</span><span class="si">{</span><span class="n">a_slice_file_path</span><span class="si">}</span><span class="s2">&#39; does not exist.&quot;</span><span class="p">)</span>
+</span><span id="L-39"><a href="#L-39"><span class="linenos">39</span></a>    <span class="n">directory</span> <span class="o">=</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">parent</span>
+</span><span id="L-40"><a href="#L-40"><span class="linenos">40</span></a>
+</span><span id="L-41"><a href="#L-41"><span class="linenos">41</span></a>    <span class="c1"># Load the cache</span>
+</span><span id="L-42"><a href="#L-42"><span class="linenos">42</span></a>    <span class="n">cache_dir</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="n">user_cache_dir</span><span class="p">(</span><span class="n">appname</span><span class="o">=</span><span class="s2">&quot;reg23_experiments&quot;</span><span class="p">))</span>
+</span><span id="L-43"><a href="#L-43"><span class="linenos">43</span></a>    <span class="n">cache_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="L-44"><a href="#L-44"><span class="linenos">44</span></a>    <span class="n">cache_file_path</span> <span class="o">=</span> <span class="n">cache_dir</span> <span class="o">/</span> <span class="s2">&quot;contents_based_hash_slices.yml&quot;</span>
+</span><span id="L-45"><a href="#L-45"><span class="linenos">45</span></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">cache_file_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="L-46"><a href="#L-46"><span class="linenos">46</span></a>        <span class="n">cache</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="L-47"><a href="#L-47"><span class="linenos">47</span></a>        <span class="n">cache_file_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">cache</span><span class="p">))</span>
+</span><span id="L-48"><a href="#L-48"><span class="linenos">48</span></a>    <span class="k">else</span><span class="p">:</span>
+</span><span id="L-49"><a href="#L-49"><span class="linenos">49</span></a>        <span class="n">cache</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">cache_file_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span id="L-50"><a href="#L-50"><span class="linenos">50</span></a>
+</span><span id="L-51"><a href="#L-51"><span class="linenos">51</span></a>    <span class="c1"># Return cached value if present</span>
+</span><span id="L-52"><a href="#L-52"><span class="linenos">52</span></a>    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
+</span><span id="L-53"><a href="#L-53"><span class="linenos">53</span></a>        <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">directory</span><span class="p">)]</span>
+</span><span id="L-54"><a href="#L-54"><span class="linenos">54</span></a>
+</span><span id="L-55"><a href="#L-55"><span class="linenos">55</span></a>    <span class="c1"># Calculate new value</span>
+</span><span id="L-56"><a href="#L-56"><span class="linenos">56</span></a>    <span class="n">slice_file_paths</span> <span class="o">=</span> <span class="n">slice_files_from_one</span><span class="p">(</span><span class="n">a_slice_file_path</span><span class="p">)</span>
+</span><span id="L-57"><a href="#L-57"><span class="linenos">57</span></a>    <span class="c1"># Loop through each slice, accumulating the hash</span>
+</span><span id="L-58"><a href="#L-58"><span class="linenos">58</span></a>    <span class="n">hasher</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+</span><span id="L-59"><a href="#L-59"><span class="linenos">59</span></a>    <span class="k">for</span> <span class="n">slice_file_path</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">slice_file_paths</span><span class="p">,</span> <span class="n">desc</span><span class="o">=</span><span class="s2">&quot;Accumulating hash&quot;</span><span class="p">):</span>
+</span><span id="L-60"><a href="#L-60"><span class="linenos">60</span></a>        <span class="k">try</span><span class="p">:</span>
+</span><span id="L-61"><a href="#L-61"><span class="linenos">61</span></a>            <span class="n">image</span> <span class="o">=</span> <span class="n">sitk</span><span class="o">.</span><span class="n">ReadImage</span><span class="p">(</span><span class="n">slice_file_path</span><span class="p">)</span>
+</span><span id="L-62"><a href="#L-62"><span class="linenos">62</span></a>        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="L-63"><a href="#L-63"><span class="linenos">63</span></a>            <span class="k">return</span> <span class="n">Error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to read slice file &#39;</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">slice_file_path</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</span><span id="L-64"><a href="#L-64"><span class="linenos">64</span></a>        <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">sitk</span><span class="o">.</span><span class="n">GetArrayViewFromImage</span><span class="p">(</span><span class="n">image</span><span class="p">))</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;B&quot;</span><span class="p">))</span>
+</span><span id="L-65"><a href="#L-65"><span class="linenos">65</span></a>    <span class="n">ret</span> <span class="o">=</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="L-66"><a href="#L-66"><span class="linenos">66</span></a>
+</span><span id="L-67"><a href="#L-67"><span class="linenos">67</span></a>    <span class="c1"># Add new value to the cache</span>
+</span><span id="L-68"><a href="#L-68"><span class="linenos">68</span></a>    <span class="n">cache</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">directory</span><span class="p">)]</span> <span class="o">=</span> <span class="n">ret</span>
+</span><span id="L-69"><a href="#L-69"><span class="linenos">69</span></a>    <span class="n">cache_file_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">cache</span><span class="p">))</span>
+</span><span id="L-70"><a href="#L-70"><span class="linenos">70</span></a>
+</span><span id="L-71"><a href="#L-71"><span class="linenos">71</span></a>    <span class="k">return</span> <span class="n">ret</span>
 </span></pre></div>
 
 
             </section>
+                <section id="slice_files_from_one">
+                            <input id="slice_files_from_one-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+<div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">slice_files_from_one</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">a_slice_file_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span></span><span class="return-annotation">) -> <span class="nb">list</span><span class="p">[</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">]</span>:</span></span>
+
+                <label class="view-source-button" for="slice_files_from_one-view-source"><span>View Source</span></label>
+
+    </div>
+    <a class="headerlink" href="#slice_files_from_one"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="slice_files_from_one-18"><a href="#slice_files_from_one-18"><span class="linenos">18</span></a><span class="k">def</span><span class="w"> </span><span class="nf">slice_files_from_one</span><span class="p">(</span><span class="n">a_slice_file_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">]:</span>
+</span><span id="slice_files_from_one-19"><a href="#slice_files_from_one-19"><span class="linenos">19</span></a>    <span class="n">suffix</span> <span class="o">=</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">suffix</span>
+</span><span id="slice_files_from_one-20"><a href="#slice_files_from_one-20"><span class="linenos">20</span></a>    <span class="n">directory</span> <span class="o">=</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">parent</span>
+</span><span id="slice_files_from_one-21"><a href="#slice_files_from_one-21"><span class="linenos">21</span></a>    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>  <span class="c1">#</span>
+</span><span id="slice_files_from_one-22"><a href="#slice_files_from_one-22"><span class="linenos">22</span></a>        <span class="n">e</span>  <span class="c1">#</span>
+</span><span id="slice_files_from_one-23"><a href="#slice_files_from_one-23"><span class="linenos">23</span></a>            <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">directory</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span>  <span class="c1">#</span>
+</span><span id="slice_files_from_one-24"><a href="#slice_files_from_one-24"><span class="linenos">24</span></a>            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="n">suffix</span>  <span class="c1">#</span>
+</span><span id="slice_files_from_one-25"><a href="#slice_files_from_one-25"><span class="linenos">25</span></a>    <span class="p">)</span>
+</span></pre></div>
+
+
+    
+
+                </section>
                 <section id="deterministic_hash_string">
                             <input id="deterministic_hash_string-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr function">
@@ -115,88 +174,81 @@
 
     </div>
     <a class="headerlink" href="#deterministic_hash_string"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="deterministic_hash_string-14"><a href="#deterministic_hash_string-14"><span class="linenos">14</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_string</span><span class="p">(</span><span class="n">string</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="deterministic_hash_string-15"><a href="#deterministic_hash_string-15"><span class="linenos">15</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="deterministic_hash_string-28"><a href="#deterministic_hash_string-28"><span class="linenos">28</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_string</span><span class="p">(</span><span class="n">string</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="deterministic_hash_string-29"><a href="#deterministic_hash_string-29"><span class="linenos">29</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 </span></pre></div>
 
 
     
 
                 </section>
-                <section id="deterministic_hash_int">
-                            <input id="deterministic_hash_int-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+                <section id="contents_based_hash">
+                            <input id="contents_based_hash-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">deterministic_hash_int</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">x</span><span class="p">:</span> <span class="nb">int</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
+        <span class="name">contents_based_hash</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">image</span><span class="p">:</span> <span class="n">SimpleITK</span><span class="o">.</span><span class="n">SimpleITK</span><span class="o">.</span><span class="n">Image</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
 
-                <label class="view-source-button" for="deterministic_hash_int-view-source"><span>View Source</span></label>
+                <label class="view-source-button" for="contents_based_hash-view-source"><span>View Source</span></label>
 
     </div>
-    <a class="headerlink" href="#deterministic_hash_int"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="deterministic_hash_int-18"><a href="#deterministic_hash_int-18"><span class="linenos">18</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_int</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="deterministic_hash_int-19"><a href="#deterministic_hash_int-19"><span class="linenos">19</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">to_bytes</span><span class="p">(</span><span class="mi">64</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+    <a class="headerlink" href="#contents_based_hash"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="contents_based_hash-32"><a href="#contents_based_hash-32"><span class="linenos">32</span></a><span class="k">def</span><span class="w"> </span><span class="nf">contents_based_hash</span><span class="p">(</span><span class="n">image</span><span class="p">:</span> <span class="n">sitk</span><span class="o">.</span><span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="contents_based_hash-33"><a href="#contents_based_hash-33"><span class="linenos">33</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">sitk</span><span class="o">.</span><span class="n">GetArrayViewFromImage</span><span class="p">(</span><span class="n">image</span><span class="p">))</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;B&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 </span></pre></div>
 
 
     
 
                 </section>
-                <section id="deterministic_hash_type">
-                            <input id="deterministic_hash_type-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+                <section id="contents_based_hash_slices">
+                            <input id="contents_based_hash_slices-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">deterministic_hash_type</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">tp</span><span class="p">:</span> <span class="nb">type</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
+        <span class="name">contents_based_hash_slices</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">a_slice_file_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span></span><span class="return-annotation">) -> <span class="nb">str</span> <span class="o">|</span> <span class="n"><a href="../data/structs.html#Error">reg23_experiments.data.structs.Error</a></span>:</span></span>
 
-                <label class="view-source-button" for="deterministic_hash_type-view-source"><span>View Source</span></label>
-
-    </div>
-    <a class="headerlink" href="#deterministic_hash_type"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="deterministic_hash_type-22"><a href="#deterministic_hash_type-22"><span class="linenos">22</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_type</span><span class="p">(</span><span class="n">tp</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="deterministic_hash_type-23"><a href="#deterministic_hash_type-23"><span class="linenos">23</span></a>    <span class="n">string</span> <span class="o">=</span> <span class="s2">&quot;</span><span class="si">{}</span><span class="s2">.</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">tp</span><span class="o">.</span><span class="vm">__module__</span><span class="p">,</span> <span class="n">tp</span><span class="o">.</span><span class="vm">__qualname__</span><span class="p">)</span>
-</span><span id="deterministic_hash_type-24"><a href="#deterministic_hash_type-24"><span class="linenos">24</span></a>    <span class="k">return</span> <span class="n">deterministic_hash_string</span><span class="p">(</span><span class="n">string</span><span class="p">)</span>
-</span></pre></div>
-
-
-    
-
-                </section>
-                <section id="deterministic_hash_combo">
-                            <input id="deterministic_hash_combo-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-<div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">deterministic_hash_combo</span><span class="signature pdoc-code condensed">(<span class="param"><span class="o">*</span><span class="n">hex_digests</span><span class="p">:</span> <span class="nb">str</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
-
-                <label class="view-source-button" for="deterministic_hash_combo-view-source"><span>View Source</span></label>
+                <label class="view-source-button" for="contents_based_hash_slices-view-source"><span>View Source</span></label>
 
     </div>
-    <a class="headerlink" href="#deterministic_hash_combo"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="deterministic_hash_combo-27"><a href="#deterministic_hash_combo-27"><span class="linenos">27</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_combo</span><span class="p">(</span><span class="o">*</span><span class="n">hex_digests</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="deterministic_hash_combo-28"><a href="#deterministic_hash_combo-28"><span class="linenos">28</span></a>    <span class="n">combined</span> <span class="o">=</span> <span class="sa">b</span><span class="s1">&#39;&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hex_digests</span><span class="p">)</span>
-</span><span id="deterministic_hash_combo-29"><a href="#deterministic_hash_combo-29"><span class="linenos">29</span></a>    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">combined</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
-</span></pre></div>
-
-
-    
-
-                </section>
-                <section id="deterministic_hash_sinogram">
-                            <input id="deterministic_hash_sinogram-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-<div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">deterministic_hash_sinogram</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">path</span><span class="p">:</span> <span class="nb">str</span>,</span><span class="param">	<span class="n">sinogram_type</span><span class="p">:</span> <span class="n">Type</span><span class="p">[</span><span class="o">~</span><span class="n">SinogramType</span><span class="p">]</span>,</span><span class="param">	<span class="n">sinogram_size</span><span class="p">:</span> <span class="nb">int</span>,</span><span class="param">	<span class="n">downsample_factor</span><span class="p">:</span> <span class="nb">int</span></span><span class="return-annotation">) -> <span class="nb">str</span>:</span></span>
-
-                <label class="view-source-button" for="deterministic_hash_sinogram-view-source"><span>View Source</span></label>
-
-    </div>
-    <a class="headerlink" href="#deterministic_hash_sinogram"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="deterministic_hash_sinogram-32"><a href="#deterministic_hash_sinogram-32"><span class="linenos">32</span></a><span class="k">def</span><span class="w"> </span><span class="nf">deterministic_hash_sinogram</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sinogram_type</span><span class="p">:</span> <span class="n">Type</span><span class="p">[</span><span class="n">sinogram</span><span class="o">.</span><span class="n">SinogramType</span><span class="p">],</span> <span class="n">sinogram_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="deterministic_hash_sinogram-33"><a href="#deterministic_hash_sinogram-33"><span class="linenos">33</span></a>                                <span class="n">downsample_factor</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="deterministic_hash_sinogram-34"><a href="#deterministic_hash_sinogram-34"><span class="linenos">34</span></a>    <span class="k">return</span> <span class="n">deterministic_hash_combo</span><span class="p">(</span><span class="n">deterministic_hash_string</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">deterministic_hash_type</span><span class="p">(</span><span class="n">sinogram_type</span><span class="p">),</span>
-</span><span id="deterministic_hash_sinogram-35"><a href="#deterministic_hash_sinogram-35"><span class="linenos">35</span></a>                                    <span class="n">deterministic_hash_int</span><span class="p">(</span><span class="n">sinogram_size</span><span class="p">),</span> <span class="n">deterministic_hash_int</span><span class="p">(</span><span class="n">downsample_factor</span><span class="p">))</span>
+    <a class="headerlink" href="#contents_based_hash_slices"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="contents_based_hash_slices-36"><a href="#contents_based_hash_slices-36"><span class="linenos">36</span></a><span class="k">def</span><span class="w"> </span><span class="nf">contents_based_hash_slices</span><span class="p">(</span><span class="n">a_slice_file_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Error</span><span class="p">:</span>
+</span><span id="contents_based_hash_slices-37"><a href="#contents_based_hash_slices-37"><span class="linenos">37</span></a>    <span class="c1"># Get all the slice files</span>
+</span><span id="contents_based_hash_slices-38"><a href="#contents_based_hash_slices-38"><span class="linenos">38</span></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="contents_based_hash_slices-39"><a href="#contents_based_hash_slices-39"><span class="linenos">39</span></a>        <span class="k">return</span> <span class="n">Error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;File &#39;</span><span class="si">{</span><span class="n">a_slice_file_path</span><span class="si">}</span><span class="s2">&#39; does not exist.&quot;</span><span class="p">)</span>
+</span><span id="contents_based_hash_slices-40"><a href="#contents_based_hash_slices-40"><span class="linenos">40</span></a>    <span class="n">directory</span> <span class="o">=</span> <span class="n">a_slice_file_path</span><span class="o">.</span><span class="n">parent</span>
+</span><span id="contents_based_hash_slices-41"><a href="#contents_based_hash_slices-41"><span class="linenos">41</span></a>
+</span><span id="contents_based_hash_slices-42"><a href="#contents_based_hash_slices-42"><span class="linenos">42</span></a>    <span class="c1"># Load the cache</span>
+</span><span id="contents_based_hash_slices-43"><a href="#contents_based_hash_slices-43"><span class="linenos">43</span></a>    <span class="n">cache_dir</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="n">user_cache_dir</span><span class="p">(</span><span class="n">appname</span><span class="o">=</span><span class="s2">&quot;reg23_experiments&quot;</span><span class="p">))</span>
+</span><span id="contents_based_hash_slices-44"><a href="#contents_based_hash_slices-44"><span class="linenos">44</span></a>    <span class="n">cache_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="contents_based_hash_slices-45"><a href="#contents_based_hash_slices-45"><span class="linenos">45</span></a>    <span class="n">cache_file_path</span> <span class="o">=</span> <span class="n">cache_dir</span> <span class="o">/</span> <span class="s2">&quot;contents_based_hash_slices.yml&quot;</span>
+</span><span id="contents_based_hash_slices-46"><a href="#contents_based_hash_slices-46"><span class="linenos">46</span></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">cache_file_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="contents_based_hash_slices-47"><a href="#contents_based_hash_slices-47"><span class="linenos">47</span></a>        <span class="n">cache</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="contents_based_hash_slices-48"><a href="#contents_based_hash_slices-48"><span class="linenos">48</span></a>        <span class="n">cache_file_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">cache</span><span class="p">))</span>
+</span><span id="contents_based_hash_slices-49"><a href="#contents_based_hash_slices-49"><span class="linenos">49</span></a>    <span class="k">else</span><span class="p">:</span>
+</span><span id="contents_based_hash_slices-50"><a href="#contents_based_hash_slices-50"><span class="linenos">50</span></a>        <span class="n">cache</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">cache_file_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span id="contents_based_hash_slices-51"><a href="#contents_based_hash_slices-51"><span class="linenos">51</span></a>
+</span><span id="contents_based_hash_slices-52"><a href="#contents_based_hash_slices-52"><span class="linenos">52</span></a>    <span class="c1"># Return cached value if present</span>
+</span><span id="contents_based_hash_slices-53"><a href="#contents_based_hash_slices-53"><span class="linenos">53</span></a>    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
+</span><span id="contents_based_hash_slices-54"><a href="#contents_based_hash_slices-54"><span class="linenos">54</span></a>        <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">directory</span><span class="p">)]</span>
+</span><span id="contents_based_hash_slices-55"><a href="#contents_based_hash_slices-55"><span class="linenos">55</span></a>
+</span><span id="contents_based_hash_slices-56"><a href="#contents_based_hash_slices-56"><span class="linenos">56</span></a>    <span class="c1"># Calculate new value</span>
+</span><span id="contents_based_hash_slices-57"><a href="#contents_based_hash_slices-57"><span class="linenos">57</span></a>    <span class="n">slice_file_paths</span> <span class="o">=</span> <span class="n">slice_files_from_one</span><span class="p">(</span><span class="n">a_slice_file_path</span><span class="p">)</span>
+</span><span id="contents_based_hash_slices-58"><a href="#contents_based_hash_slices-58"><span class="linenos">58</span></a>    <span class="c1"># Loop through each slice, accumulating the hash</span>
+</span><span id="contents_based_hash_slices-59"><a href="#contents_based_hash_slices-59"><span class="linenos">59</span></a>    <span class="n">hasher</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+</span><span id="contents_based_hash_slices-60"><a href="#contents_based_hash_slices-60"><span class="linenos">60</span></a>    <span class="k">for</span> <span class="n">slice_file_path</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">slice_file_paths</span><span class="p">,</span> <span class="n">desc</span><span class="o">=</span><span class="s2">&quot;Accumulating hash&quot;</span><span class="p">):</span>
+</span><span id="contents_based_hash_slices-61"><a href="#contents_based_hash_slices-61"><span class="linenos">61</span></a>        <span class="k">try</span><span class="p">:</span>
+</span><span id="contents_based_hash_slices-62"><a href="#contents_based_hash_slices-62"><span class="linenos">62</span></a>            <span class="n">image</span> <span class="o">=</span> <span class="n">sitk</span><span class="o">.</span><span class="n">ReadImage</span><span class="p">(</span><span class="n">slice_file_path</span><span class="p">)</span>
+</span><span id="contents_based_hash_slices-63"><a href="#contents_based_hash_slices-63"><span class="linenos">63</span></a>        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="contents_based_hash_slices-64"><a href="#contents_based_hash_slices-64"><span class="linenos">64</span></a>            <span class="k">return</span> <span class="n">Error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to read slice file &#39;</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">slice_file_path</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</span><span id="contents_based_hash_slices-65"><a href="#contents_based_hash_slices-65"><span class="linenos">65</span></a>        <span class="n">hasher</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">memoryview</span><span class="p">(</span><span class="n">sitk</span><span class="o">.</span><span class="n">GetArrayViewFromImage</span><span class="p">(</span><span class="n">image</span><span class="p">))</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;B&quot;</span><span class="p">))</span>
+</span><span id="contents_based_hash_slices-66"><a href="#contents_based_hash_slices-66"><span class="linenos">66</span></a>    <span class="n">ret</span> <span class="o">=</span> <span class="n">hasher</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span><span id="contents_based_hash_slices-67"><a href="#contents_based_hash_slices-67"><span class="linenos">67</span></a>
+</span><span id="contents_based_hash_slices-68"><a href="#contents_based_hash_slices-68"><span class="linenos">68</span></a>    <span class="c1"># Add new value to the cache</span>
+</span><span id="contents_based_hash_slices-69"><a href="#contents_based_hash_slices-69"><span class="linenos">69</span></a>    <span class="n">cache</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">directory</span><span class="p">)]</span> <span class="o">=</span> <span class="n">ret</span>
+</span><span id="contents_based_hash_slices-70"><a href="#contents_based_hash_slices-70"><span class="linenos">70</span></a>    <span class="n">cache_file_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">cache</span><span class="p">))</span>
+</span><span id="contents_based_hash_slices-71"><a href="#contents_based_hash_slices-71"><span class="linenos">71</span></a>
+</span><span id="contents_based_hash_slices-72"><a href="#contents_based_hash_slices-72"><span class="linenos">72</span></a>    <span class="k">return</span> <span class="n">ret</span>
 </span></pre></div>
 
 

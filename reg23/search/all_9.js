@@ -2,9 +2,9 @@ var searchData=
 [
   ['general_20tools_0',['General Tools',['../group__general__tools.html',1,'']]],
   ['geometry_1',['geometry',['../structreg23_1_1ResampleSinogram3D_1_1CommonData.html#a854c2b46bf8eb7120058a51c64a7dd67',1,'reg23::ResampleSinogram3D::CommonData']]],
-  ['getdtexcoorddr_2',['getdtexcoorddr',['../structreg23_1_1Radon2D.html#a049d725ef5bf1e38dbac6d84474a0f29',1,'reg23::Radon2D::GetDTexCoordDR()'],['../structreg23_1_1Radon3D.html#af72aee4be460159875ff00b92f95f5e7',1,'reg23::Radon3D::GetDTexCoordDR()']]],
-  ['getmappingindextotexcoord_3',['getmappingindextotexcoord',['../structreg23_1_1Radon2D.html#a061eb7b5631ccd78e6013cb2f2e6628e',1,'reg23::Radon2D::GetMappingIndexToTexCoord()'],['../structreg23_1_1Radon3D.html#a4811e4e624fa9592a62f0e932589ad8a',1,'reg23::Radon3D::GetMappingIndexToTexCoord()']]],
-  ['getmappingitooffset_4',['getmappingitooffset',['../structreg23_1_1Radon2D.html#aa274d3428e0b6f8e46695c87024a3ec9',1,'reg23::Radon2D::GetMappingIToOffset()'],['../structreg23_1_1Radon3D.html#a9a64d386af4d531964390ddd283238b6',1,'reg23::Radon3D::GetMappingIToOffset()']]],
+  ['getdtexcoorddr_2',['GetDTexCoordDR',['../structreg23_1_1Radon2D.html#a049d725ef5bf1e38dbac6d84474a0f29',1,'reg23::Radon2D::GetDTexCoordDR()'],['../structreg23_1_1Radon3D.html#af72aee4be460159875ff00b92f95f5e7',1,'reg23::Radon3D::GetDTexCoordDR()']]],
+  ['getmappingindextotexcoord_3',['GetMappingIndexToTexCoord',['../structreg23_1_1Radon2D.html#a061eb7b5631ccd78e6013cb2f2e6628e',1,'reg23::Radon2D::GetMappingIndexToTexCoord()'],['../structreg23_1_1Radon3D.html#a4811e4e624fa9592a62f0e932589ad8a',1,'reg23::Radon3D::GetMappingIndexToTexCoord()']]],
+  ['getmappingitooffset_4',['GetMappingIToOffset',['../structreg23_1_1Radon2D.html#aa274d3428e0b6f8e46695c87024a3ec9',1,'reg23::Radon2D::GetMappingIToOffset()'],['../structreg23_1_1Radon3D.html#a9a64d386af4d531964390ddd283238b6',1,'reg23::Radon3D::GetMappingIToOffset()']]],
   ['global_2eh_5',['Global.h',['../Global_8h.html',1,'']]],
   ['gradient_6',['gradient',['../structreg23_1_1Linear.html#a1bfcfa37eba9c03676b264526aacea58',1,'reg23::Linear']]],
   ['gradient1_7',['gradient1',['../structreg23_1_1Linear2.html#af01b4f33b68d0ca31431f9c9dac74af3',1,'reg23::Linear2']]],
