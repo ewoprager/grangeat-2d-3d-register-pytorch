@@ -250,7 +250,7 @@ def refine_spherical_fiducial_3d(  #
         loss.backward()
         with torch.no_grad():
             delta = lr * x.grad
-            if delta.sum().abs() < 1.0e-10:
+            if delta.abs().max() < 1.0e-10:
                 logger.debug(f"Converged at iteration {i}")
                 break
             x -= delta
