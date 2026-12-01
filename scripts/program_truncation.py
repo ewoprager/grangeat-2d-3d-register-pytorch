@@ -79,7 +79,7 @@ def main(  #
             "ct_path": Constant(ct_path),  #
             "ct_series_uid": Constant(ct_series_uid),  #
             # ----- preprocessing
-            "downsample_level": Constant(2),  #
+            "downsample_level": Constant(1),  #
             "truncation_percent": Cartesian([0, 40, 80]),  #
             # ----- cropping
             "cropping_method": Constant("bounding_box"),  #
@@ -88,14 +88,14 @@ def main(  #
             "weighting_method": Constant("none"),  #
             "weight_alpha": Constant(0.0),  #
             "iterations_per_weight_update": Constant(1000),  #
-            "sim_metric": Cartesian(["zncc", "gradient_correlation"]),  #
+            "sim_metric": Cartesian(["zncc", "gradient_correlation", "mutual_information", "gradient_difference"]),  #
             # ----- frequency domain filtering
             "filter_method": Constant("none"),  # Zipped(["gradient_like", "highpass", "highpass", "highpass"]),  #
             "lowpass_threshold": Constant(1.0),  #
             "highpass_threshold": Constant(1.0),  # Zipped([1.0, 1.0, 1.0 / 10.0, 1.0 / 50.0]),  #
             # ----- registration
             "starting_distance": Constant(5.0),  #
-            "sample_count_per_distance": Constant(1),  #
+            "sample_count_per_distance": Constant(20),  #
             "load_starting_positions": Constant(True),  #
             # ----- PSO config
             "particle_count": Constant(2000),  #
@@ -107,9 +107,9 @@ def main(  #
         hardcoded_xray_names: list[str] = [  #
             "level_000",  #
             # "level_090",  #
-            # "up_000",  #
+            "up_000",  #
             # "up_090",  #
-            # "down_000",  #
+            "down_000",  #
             # "down_090",  #
         ]
 
