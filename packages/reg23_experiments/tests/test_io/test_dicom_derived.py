@@ -6,7 +6,7 @@ from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
 
 from reg23_experiments.data.structs import Error
-from reg23_experiments.io.dicom_derived import save_derived_ct_series
+from reg23_experiments.io.dicom_derived import save_derived_ct_series, save_derived_dicom_images
 
 
 def _write_synthetic_series(directory: pathlib.Path, stored: np.ndarray) -> list[pathlib.Path]:
@@ -133,3 +133,49 @@ def test_save_derived_ct_series_keep_series_uid(tmp_path: pathlib.Path) -> None:
         assert output.SeriesInstanceUID == source.SeriesInstanceUID
         assert output.SOPInstanceUID != source.SOPInstanceUID
         assert output.file_meta.MediaStorageSOPInstanceUID == output.SOPInstanceUID
+
+
+def test_save_derived_dicom_images_to_given_path(tmp_path: pathlib.Path) -> None:
+    stored = np.random.default_rng(2).integers(0, 4096, size=(1, 7, 9), dtype=np.uint16)
+    source_paths = _write_synthetic_series(tmp_path / "source", stored)
+    values = stored.astype(np.float32) - 1024.0
+    changed = np.zeros(stored.shape, dtype=bool)
+    changed[0, 3, 4] = True
+    values[changed] = 0.0  # -> stored value 1024
+
+    output_path = tmp_path / "elsewhere" / "image_without_extension"
+    result = save_derived_dicom_images(source_paths=source_paths, output_paths=[output_path], values=values,
+                                       changed=changed, derivation_description="test derivation", uid_entropy="test",
+                                       keep_series_uid=True)
+    assert not isinstance(result, Error), result
+    assert result == [output_path]
+    source = pydicom.dcmread(source_paths[0])
+    output = pydicom.dcmread(output_path)
+    expected = stored[0].copy()
+    expected[3, 4] = 1024
+    assert np.array_equal(output.pixel_array, expected)
+    assert output.SeriesInstanceUID == source.SeriesInstanceUID
+    assert output.SOPInstanceUID != source.SOPInstanceUID
+    # an existing output is not overwritten
+    assert isinstance(save_derived_dicom_images(source_paths=source_paths, output_paths=[output_path], values=values,
+                                                changed=changed, derivation_description="x", uid_entropy="test"),
+                      Error)
+
+
+def test_save_derived_dicom_images_keep_sop_instance_uids(tmp_path: pathlib.Path) -> None:
+    stored = np.random.default_rng(3).integers(0, 4096, size=(2, 6, 5), dtype=np.uint16)
+    source_paths = _write_synthetic_series(tmp_path / "source", stored)
+    values = stored.astype(np.float32) - 1024.0
+    output_paths = [tmp_path / "output" / f"{k}.dcm" for k in range(len(source_paths))]
+    result = save_derived_dicom_images(source_paths=source_paths, output_paths=output_paths, values=values,
+                                       changed=None, derivation_description="test derivation", uid_entropy="test",
+                                       keep_series_uid=True, keep_sop_instance_uids=True)
+    assert not isinstance(result, Error), result
+    for source_path, output_path in zip(source_paths, result):
+        source = pydicom.dcmread(source_path)
+        output = pydicom.dcmread(output_path)
+        assert output.SeriesInstanceUID == source.SeriesInstanceUID
+        assert output.SOPInstanceUID == source.SOPInstanceUID
+        assert output.file_meta.MediaStorageSOPInstanceUID == source.SOPInstanceUID
+        assert output.ImageType[0] == "DERIVED"
+        assert "SourceImageSequence" not in output

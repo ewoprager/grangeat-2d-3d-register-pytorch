@@ -35,3 +35,10 @@ inpaint_fiducials ctpath outputpath="" maskpath="" *args="":
         {{ if outputpath == "" { "" } else { "--output-path \"" + outputpath + "\"" } }} \
         {{ if maskpath == "" { "" } else { "--mask-path \"" + maskpath + "\"" } }} \
         {{ args }}
+
+inpaint_xray_fiducials xraypath outputpath="" maskpath="" *args="":
+    uv run --extra cpu --extra dev -m reg23_experiments.inpaint_fiducials \
+        --xray-path "{{ xraypath }}" \
+        {{ if outputpath == "" { "" } else { "--output-path \"" + outputpath + "\"" } }} \
+        {{ if maskpath == "" { "" } else { "--mask-path \"" + maskpath + "\"" } }} \
+        {{ args }}

@@ -1,15 +1,18 @@
 """
-Saving a modified copy of a DICOM CT series, where each output slice inherits all the metadata of its source slice.
+Saving a modified copy of DICOM images (a CT series, or a single image such as an X-ray), where each output image
+inherits all the metadata of its source image.
 
 Only the pixel values, the identifiers of the new instances/series, and the elements DICOM uses to mark an image as
 derived are changed:
 
-- `SOPInstanceUID` (and the file meta `MediaStorageSOPInstanceUID`): new for every slice.
+- `SOPInstanceUID` (and the file meta `MediaStorageSOPInstanceUID`): new for every slice (unless
+  `keep_sop_instance_uids` is set, in which case each image keeps its source's UID).
 - `SeriesInstanceUID`: new, shared by all slices of the output series (unless `keep_series_uid` is set, in which case
   the source series' UID is kept).
 - `ImageType` value 1: set to "DERIVED".
 - `DerivationDescription`: set to the given description.
-- `SourceImageSequence`: a reference to the source slice is appended (any existing items are kept).
+- `SourceImageSequence`: a reference to the source slice is appended (any existing items are kept), unless the SOP
+  Instance UIDs are kept, as the image would then reference itself.
 - `SmallestImagePixelValue`, `LargestImagePixelValue`, `SmallestPixelValueInSeries`, `LargestPixelValueInSeries`:
   updated, if present.
 
@@ -32,7 +35,7 @@ from pydicom.uid import generate_uid
 
 from reg23_experiments.data.structs import Error
 
-__all__ = ["save_derived_ct_series"]
+__all__ = ["save_derived_dicom_images", "save_derived_ct_series"]
 
 logger = logging.getLogger(__name__)
 
@@ -62,40 +65,47 @@ def _stored_value_range(dataset: Dataset) -> tuple[int, int]:
     return 0, (1 << bits_stored) - 1
 
 
-def save_derived_ct_series(  #
+def save_derived_dicom_images(  #
         *,  #
         source_paths: Sequence[pathlib.Path],  #
-        volume_hu: np.ndarray,  #
+        output_paths: Sequence[pathlib.Path],  #
+        values: np.ndarray,  #
         changed: np.ndarray | None,  #
-        output_dir: pathlib.Path,  #
         derivation_description: str,  #
         uid_entropy: str,  #
         keep_series_uid: bool = False,  #
+        keep_sop_instance_uids: bool = False,  #
 ) -> list[pathlib.Path] | Error:
     """
-    Save a modified copy of a DICOM CT series. Output slice `k` is a copy of the file `source_paths[k]` with the pixel
-    values taken from `volume_hu[k]`, and is saved under the same file name in `output_dir`.
+    Save modified copies of single-frame DICOM images that belong to one series (e.g. the slices of a CT, or a single
+    X-ray). Output image `k` is a copy of the file `source_paths[k]` with the pixel values taken from `values[k]`, saved
+    to `output_paths[k]`.
 
-    :param source_paths: the slice files of the source series, in the order of the first axis of `volume_hu`.
-    :param volume_hu: (slices, rows, columns) array of the new values in HU (i.e. after the rescale slope and
-    intercept are applied).
-    :param changed: optional bool array of the same shape as `volume_hu`; if given, only these voxels are written, and
+    :param source_paths: the source image files, in the order of the first axis of `values`.
+    :param output_paths: where to save each output image; none may already exist.
+    :param values: (images, rows, columns) array of the new values after the rescale slope and intercept are applied
+    (i.e. in HU for CT).
+    :param changed: optional bool array of the same shape as `values`; if given, only these pixels are written, and
     all other stored values are kept exactly as they are in the source files.
-    :param output_dir: directory in which to save the new series; must not already contain any of the output files.
     :param derivation_description: free text stored in `DerivationDescription`; truncated to 1024 characters.
     :param uid_entropy: string combined with the source UIDs to generate the new UIDs.
-    :param keep_series_uid: if True, the output slices keep the source series' `SeriesInstanceUID` (or lack of one)
-    instead of being given a new one. The SOP Instance UIDs are still new. Note that the output then claims to be the
-    same series as the source, so tools that group slices by series UID may mix the two if they see both.
+    :param keep_series_uid: if True, the outputs keep the source series' `SeriesInstanceUID` (or lack of one) instead
+    of being given a new one. The SOP Instance UIDs are still new. Note that the output then claims to be the same
+    series as the source, so tools that group images by series UID may mix the two if they see both.
+    :param keep_sop_instance_uids: if True, each output image keeps its source image's `SOPInstanceUID` instead of
+    being given a new one, and no `SourceImageSequence` reference is added. The output is then indistinguishable by UID
+    from its source, so a PACS or other tool that sees both will treat them as the same instance.
     :return: the paths of the saved files, or an Error.
     """
-    if volume_hu.ndim != 3 or volume_hu.shape[0] != len(source_paths):
-        return Error(f"Volume of shape {volume_hu.shape} does not match {len(source_paths)} source slices.")
-    if changed is not None and changed.shape != volume_hu.shape:
-        return Error(f"Mask of shape {changed.shape} does not match volume of shape {volume_hu.shape}.")
-    output_paths = [output_dir / pathlib.Path(p).name for p in source_paths]
-    if len(set(output_paths)) != len(output_paths):
-        return Error("Source slice files do not have unique file names.")
+    output_paths = [pathlib.Path(p) for p in output_paths]
+    if values.ndim != 3 or values.shape[0] != len(source_paths):
+        return Error(f"Values of shape {values.shape} do not match {len(source_paths)} source images.")
+    if len(output_paths) != len(source_paths):
+        return Error(f"{len(output_paths)} output paths given for {len(source_paths)} source images.")
+    if changed is not None and changed.shape != values.shape:
+        return Error(f"Mask of shape {changed.shape} does not match values of shape {values.shape}.")
+    if len(set(p.resolve() for p in output_paths)) != len(output_paths):
+        return Error("Output paths are not unique.")
     if existing := [p for p in output_paths if p.exists()]:
         return Error(f"{len(existing)} output file(s) already exist, e.g. '{str(existing[0])}'.")
 
@@ -112,14 +122,14 @@ def save_derived_ct_series(  #
         stored = _read_pixels(dataset, path)
         if isinstance(stored, Error):
             return stored
-        if stored.shape != volume_hu.shape[1:]:
-            return Error(f"Slice '{str(path)}' has shape {stored.shape}; expected {volume_hu.shape[1:]}.")
+        if stored.shape != values.shape[1:]:
+            return Error(f"Slice '{str(path)}' has shape {stored.shape}; expected {values.shape[1:]}.")
         slope = float(dataset.get("RescaleSlope", 1.0))
         intercept = float(dataset.get("RescaleIntercept", 0.0))
         low, high = _stored_value_range(dataset)
         selection = np.ones(stored.shape, dtype=bool) if changed is None else changed[k]
         if selection.any():
-            new_values = np.rint((volume_hu[k][selection].astype(np.float64) - intercept) / slope)
+            new_values = np.rint((values[k][selection].astype(np.float64) - intercept) / slope)
             clipped_count += int(np.count_nonzero((new_values < low) | (new_values > high)))
             stored[selection] = np.clip(new_values, low, high).astype(stored.dtype)
         new_slices.append(stored)
@@ -133,8 +143,9 @@ def save_derived_ct_series(  #
     series_min = int(min(s.min() for s in new_slices))
     series_max = int(max(s.max() for s in new_slices))
 
-    # Second pass: write each slice, inheriting all of its source slice's metadata
-    output_dir.mkdir(parents=True, exist_ok=True)
+    # Second pass: write each image, inheriting all of its source image's metadata
+    for parent in {p.parent for p in output_paths}:
+        parent.mkdir(parents=True, exist_ok=True)
     for k, (path, output_path) in enumerate(zip(source_paths, output_paths)):
         dataset = pydicom.dcmread(path)
         if dataset.file_meta.TransferSyntaxUID.is_compressed:
@@ -144,9 +155,10 @@ def save_derived_ct_series(  #
 
         had_sop_uid = "SOPInstanceUID" in dataset
         source_sop_uid = str(dataset.get("SOPInstanceUID", "")) or str(pathlib.Path(path).resolve())
-        new_sop_uid = _derived_uid(source_sop_uid, uid_entropy)
-        dataset.SOPInstanceUID = new_sop_uid
-        dataset.file_meta.MediaStorageSOPInstanceUID = new_sop_uid
+        if not (keep_sop_instance_uids and had_sop_uid):
+            new_sop_uid = _derived_uid(source_sop_uid, uid_entropy)
+            dataset.SOPInstanceUID = new_sop_uid
+            dataset.file_meta.MediaStorageSOPInstanceUID = new_sop_uid
         if new_series_uid is not None:
             dataset.SeriesInstanceUID = new_series_uid
 
@@ -157,7 +169,7 @@ def save_derived_ct_series(  #
         else:
             dataset.ImageType = ["DERIVED", "SECONDARY"]
         dataset.DerivationDescription = derivation_description[:1024]
-        if had_sop_uid and "SOPClassUID" in dataset:
+        if had_sop_uid and not keep_sop_instance_uids and "SOPClassUID" in dataset:
             source_reference = Dataset()
             source_reference.ReferencedSOPClassUID = dataset.SOPClassUID
             source_reference.ReferencedSOPInstanceUID = source_sop_uid
@@ -179,5 +191,29 @@ def save_derived_ct_series(  #
             return Error(f"Failed to save DICOM file '{str(output_path)}': {e}")
     series_description = f"series '{new_series_uid}'" if new_series_uid is not None else (
         f"series (keeping source series UID '{next(iter(series_uids))}')")
-    logger.info(f"Saved {len(output_paths)} slices of derived {series_description} to '{str(output_dir)}'.")
+    logger.info(f"Saved {len(output_paths)} image(s) of derived {series_description} to "
+                f"'{str(output_paths[0].parent)}'.")
     return output_paths
+
+
+def save_derived_ct_series(  #
+        *,  #
+        source_paths: Sequence[pathlib.Path],  #
+        volume_hu: np.ndarray,  #
+        changed: np.ndarray | None,  #
+        output_dir: pathlib.Path,  #
+        derivation_description: str,  #
+        uid_entropy: str,  #
+        keep_series_uid: bool = False,  #
+) -> list[pathlib.Path] | Error:
+    """
+    Save a modified copy of a DICOM CT series. Output slice `k` is a copy of the file `source_paths[k]` with the pixel
+    values taken from `volume_hu[k]`, and is saved under the same file name in `output_dir`. See
+    `save_derived_dicom_images` for the parameters.
+    """
+    output_paths = [output_dir / pathlib.Path(p).name for p in source_paths]
+    if len(set(output_paths)) != len(output_paths):
+        return Error("Source slice files do not have unique file names.")
+    return save_derived_dicom_images(source_paths=source_paths, output_paths=output_paths, values=volume_hu,
+                                     changed=changed, derivation_description=derivation_description,
+                                     uid_entropy=uid_entropy, keep_series_uid=keep_series_uid)
