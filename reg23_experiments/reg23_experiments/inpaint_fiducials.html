@@ -42,16 +42,22 @@
                     <h1 class="modulename">
 <a href="./../reg23_experiments.html">reg23_experiments</a><wbr>.inpaint_fiducials    </h1>
 
-                        <div class="docstring"><p>Command-line tool that removes spherical, high-attenuation fiducial markers from a CT by inpainting, and saves the
-result as a new CT. See <code><a href="ops/inpaint.html">reg23_experiments.ops.inpaint</a></code> for the method.</p>
+                        <div class="docstring"><p>Command-line tool that removes high-attenuation fiducial markers (e.g. steel ball bearings) by inpainting, and saves
+the result as a new image:</p>
+
+<ul>
+<li>from a CT (spherical markers, in 3D; see <code><a href="ops/inpaint.html">reg23_experiments.ops.inpaint</a></code>), or</li>
+<li>from a 2D X-ray (circular projections of the markers; see <code>reg23_experiments.ops.inpaint_xray</code>).</li>
+</ul>
 
 <p>Usage (from the repository root, so that <code>logging.conf</code> is found):</p>
 
 <pre><code>uv run -m <a href="">reg23_experiments.inpaint_fiducials</a> --ct-path &lt;DICOM directory or image file&gt; [--output-path &lt;path&gt;]
+uv run -m <a href="">reg23_experiments.inpaint_fiducials</a> --xray-path &lt;DICOM file or image file&gt; [--output-path &lt;path&gt;]
 </code></pre>
 
-<p>For a DICOM series, every output slice inherits all the metadata of its source slice, including its Series Instance
-UID; only the pixel values, the SOP Instance UIDs, and the elements marking the image as derived are changed (see
+<p>For DICOM input, every output image inherits all the metadata of its source image, including its Series Instance UID;
+only the pixel values, the SOP Instance UIDs, and the elements marking the image as derived are changed (see
 <code><a href="io/dicom_derived.html">reg23_experiments.io.dicom_derived</a></code>).</p>
 </div>
 
@@ -60,17 +66,21 @@ UID; only the pixel values, the SOP Instance UIDs, and the elements marking the 
                         <label class="view-source-button" for="mod-inpaint_fiducials-view-source"><span>View Source</span></label>
 
                         <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos"> 1</span></a><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="L-2"><a href="#L-2"><span class="linenos"> 2</span></a><span class="sd">Command-line tool that removes spherical, high-attenuation fiducial markers from a CT by inpainting, and saves the</span>
-</span><span id="L-3"><a href="#L-3"><span class="linenos"> 3</span></a><span class="sd">result as a new CT. See `reg23_experiments.ops.inpaint` for the method.</span>
+</span><span id="L-2"><a href="#L-2"><span class="linenos"> 2</span></a><span class="sd">Command-line tool that removes high-attenuation fiducial markers (e.g. steel ball bearings) by inpainting, and saves</span>
+</span><span id="L-3"><a href="#L-3"><span class="linenos"> 3</span></a><span class="sd">the result as a new image:</span>
 </span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a>
-</span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a><span class="sd">Usage (from the repository root, so that `logging.conf` is found):</span>
-</span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a>
-</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="sd">    uv run -m reg23_experiments.inpaint_fiducials --ct-path &lt;DICOM directory or image file&gt; [--output-path &lt;path&gt;]</span>
-</span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a>
-</span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a><span class="sd">For a DICOM series, every output slice inherits all the metadata of its source slice, including its Series Instance</span>
-</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="sd">UID; only the pixel values, the SOP Instance UIDs, and the elements marking the image as derived are changed (see</span>
-</span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a><span class="sd">`reg23_experiments.io.dicom_derived`).</span>
-</span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a><span class="sd">- from a CT (spherical markers, in 3D; see `reg23_experiments.ops.inpaint`), or</span>
+</span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a><span class="sd">- from a 2D X-ray (circular projections of the markers; see `reg23_experiments.ops.inpaint_xray`).</span>
+</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a>
+</span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a><span class="sd">Usage (from the repository root, so that `logging.conf` is found):</span>
+</span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a>
+</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="sd">    uv run -m reg23_experiments.inpaint_fiducials --ct-path &lt;DICOM directory or image file&gt; [--output-path &lt;path&gt;]</span>
+</span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a><span class="sd">    uv run -m reg23_experiments.inpaint_fiducials --xray-path &lt;DICOM file or image file&gt; [--output-path &lt;path&gt;]</span>
+</span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a>
+</span><span id="L-13"><a href="#L-13"><span class="linenos">13</span></a><span class="sd">For DICOM input, every output image inherits all the metadata of its source image, including its Series Instance UID;</span>
+</span><span id="L-14"><a href="#L-14"><span class="linenos">14</span></a><span class="sd">only the pixel values, the SOP Instance UIDs, and the elements marking the image as derived are changed (see</span>
+</span><span id="L-15"><a href="#L-15"><span class="linenos">15</span></a><span class="sd">`reg23_experiments.io.dicom_derived`).</span>
+</span><span id="L-16"><a href="#L-16"><span class="linenos">16</span></a><span class="sd">&quot;&quot;&quot;</span>
 </span></pre></div>
 
 
