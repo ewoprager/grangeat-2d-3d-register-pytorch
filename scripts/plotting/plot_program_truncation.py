@@ -68,6 +68,22 @@ def save_legend_figure(axes, path: pathlib.Path) -> None:
     legend_fig.savefig(path, bbox_inches="tight", bbox_extra_artists=[legend], )
 
 
+def index_errors(errors: torch.Tensor, values: torch.Tensor, index) -> torch.Tensor:
+    """
+    Index an error tensor in the same way as its values tensor. Errors may either be the same shape as the values
+    (symmetric), or have an extra leading dimension of size 2 holding the (lower, upper) offsets (asymmetric).
+    """
+    if not isinstance(index, tuple):
+        index = (index,)
+    if errors.size() == values.size():
+        return errors[*index]
+    return errors[:, *index]
+
+
+def check_errors_size(errors: torch.Tensor, values: torch.Tensor) -> None:
+    assert errors.size() == values.size() or errors.size() == torch.Size([2]) + values.size()
+
+
 def grid_of_plots_figure(  #
     *,  #
     cartesian_axes_values: list[tuple[str, np.ndarray]],  #
@@ -89,7 +105,7 @@ def grid_of_plots_figure(  #
         axes_lengths += [zipped_length]
     assert dependent_values.size() == torch.Size(axes_lengths)
     if dependent_errors is not None:
-        assert dependent_errors.size() == dependent_values.size()
+        check_errors_size(dependent_errors, dependent_values)
     # figure and axes
     grid_size = dependent_values.size()[:-2]
     if len(grid_size) == 1:
@@ -128,7 +144,7 @@ def grid_of_plots_figure(  #
                     axes[axis_index].errorbar(  #
                         x_values,  #
                         dependent_values[dependent_index],  #
-                        yerr=dependent_errors[dependent_index],  #
+                        yerr=index_errors(dependent_errors, dependent_values, dependent_index),  #
                         fmt='x-',  #
                         capsize=4,  #
                         color=get_colour(i),  #
@@ -149,7 +165,7 @@ def grid_of_plots_figure(  #
                     axes[axis_index].errorbar(  #
                         x_values,  #
                         dependent_values[dependent_index],  #
-                        yerr=dependent_errors[dependent_index],  #
+                        yerr=index_errors(dependent_errors, dependent_values, dependent_index),  #
                         fmt='x-',  #
                         capsize=4,  #
                         color=get_colour(i),  #
@@ -245,7 +261,7 @@ def plot_grid_figures(  #
         axes_lengths += [zipped_length]
     assert dependent_values.size() == torch.Size(axes_lengths)
     if dependent_errors is not None:
-        assert dependent_errors.size() == dependent_values.size()
+        check_errors_size(dependent_errors, dependent_values)
 
     for index_value_pairs in itertools.product(*[enumerate(v) for _, v in cartesian_axes_values[:axes_threshold]]):
         dependent_index = tuple(i for i, _ in index_value_pairs)
@@ -254,7 +270,8 @@ def plot_grid_figures(  #
             zipped_axis_values=zipped_axis_values,  #
             dependent_variable=dependent_variable,  #
             dependent_values=dependent_values[*dependent_index],  #
-            dependent_errors=None if dependent_errors is None else dependent_errors[*dependent_index],  #
+            dependent_errors=None if dependent_errors is None else index_errors(  #
+                dependent_errors, dependent_values, dependent_index),  #
             dense=dense,  #
             ylim=ylim,  #
             legend=not legend_separate,  #
@@ -425,8 +442,11 @@ def main(  #
             logger.info("Plotting median and inter-quartile range.")
             dependent_values = czt.dependent_variable_tensors["distance_q2"]
             if opt_dependents["distance_q1"] and opt_dependents["distance_q3"]:
-                dependent_errors = 0.5 * (
-                        czt.dependent_variable_tensors["distance_q3"] - czt.dependent_variable_tensors["distance_q1"])
+                # asymmetric error bars extending from the median down to Q1 and up to Q3
+                dependent_errors = torch.stack([  #
+                    (dependent_values - czt.dependent_variable_tensors["distance_q1"]).clamp(min=0.0),  #
+                    (czt.dependent_variable_tensors["distance_q3"] - dependent_values).clamp(min=0.0),  #
+                ])
             else:
                 dependent_errors = None
         else:
