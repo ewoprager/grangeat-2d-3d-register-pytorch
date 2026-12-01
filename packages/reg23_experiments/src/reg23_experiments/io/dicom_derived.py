@@ -5,7 +5,8 @@ Only the pixel values, the identifiers of the new instances/series, and the elem
 derived are changed:
 
 - `SOPInstanceUID` (and the file meta `MediaStorageSOPInstanceUID`): new for every slice.
-- `SeriesInstanceUID`: new, shared by all slices of the output series.
+- `SeriesInstanceUID`: new, shared by all slices of the output series (unless `keep_series_uid` is set, in which case
+  the source series' UID is kept).
 - `ImageType` value 1: set to "DERIVED".
 - `DerivationDescription`: set to the given description.
 - `SourceImageSequence`: a reference to the source slice is appended (any existing items are kept).
@@ -69,6 +70,7 @@ def save_derived_ct_series(  #
         output_dir: pathlib.Path,  #
         derivation_description: str,  #
         uid_entropy: str,  #
+        keep_series_uid: bool = False,  #
 ) -> list[pathlib.Path] | Error:
     """
     Save a modified copy of a DICOM CT series. Output slice `k` is a copy of the file `source_paths[k]` with the pixel
@@ -82,6 +84,9 @@ def save_derived_ct_series(  #
     :param output_dir: directory in which to save the new series; must not already contain any of the output files.
     :param derivation_description: free text stored in `DerivationDescription`; truncated to 1024 characters.
     :param uid_entropy: string combined with the source UIDs to generate the new UIDs.
+    :param keep_series_uid: if True, the output slices keep the source series' `SeriesInstanceUID` (or lack of one)
+    instead of being given a new one. The SOP Instance UIDs are still new. Note that the output then claims to be the
+    same series as the source, so tools that group slices by series UID may mix the two if they see both.
     :return: the paths of the saved files, or an Error.
     """
     if volume_hu.ndim != 3 or volume_hu.shape[0] != len(source_paths):
@@ -124,7 +129,7 @@ def save_derived_ct_series(  #
         logger.warning(f"{clipped_count} voxel value(s) were outside the representable range and were clipped.")
     if len(series_uids) != 1:
         return Error(f"Source slices belong to {len(series_uids)} different series; expected exactly 1.")
-    new_series_uid = _derived_uid(next(iter(series_uids)), uid_entropy)
+    new_series_uid = None if keep_series_uid else _derived_uid(next(iter(series_uids)), uid_entropy)
     series_min = int(min(s.min() for s in new_slices))
     series_max = int(max(s.max() for s in new_slices))
 
@@ -142,7 +147,8 @@ def save_derived_ct_series(  #
         new_sop_uid = _derived_uid(source_sop_uid, uid_entropy)
         dataset.SOPInstanceUID = new_sop_uid
         dataset.file_meta.MediaStorageSOPInstanceUID = new_sop_uid
-        dataset.SeriesInstanceUID = new_series_uid
+        if new_series_uid is not None:
+            dataset.SeriesInstanceUID = new_series_uid
 
         if "ImageType" in dataset:
             image_type = list(dataset.ImageType) if dataset["ImageType"].VM > 1 else [str(dataset.ImageType)]
@@ -171,5 +177,7 @@ def save_derived_ct_series(  #
             dataset.save_as(output_path)
         except Exception as e:
             return Error(f"Failed to save DICOM file '{str(output_path)}': {e}")
-    logger.info(f"Saved {len(output_paths)} slices of derived series '{new_series_uid}' to '{str(output_dir)}'.")
+    series_description = f"series '{new_series_uid}'" if new_series_uid is not None else (
+        f"series (keeping source series UID '{next(iter(series_uids))}')")
+    logger.info(f"Saved {len(output_paths)} slices of derived {series_description} to '{str(output_dir)}'.")
     return output_paths

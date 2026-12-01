@@ -28,3 +28,10 @@ gen_starting_positions ctpath xraypath distance count="50":
         --distance {{ distance }} \
         --count {{ count }} \
         --output-dir "data/starting_positions"
+
+inpaint_fiducials ctpath outputpath="" maskpath="" *args="":
+    uv run --extra cpu --extra dev -m reg23_experiments.inpaint_fiducials \
+        --ct-path "{{ ctpath }}" \
+        {{ if outputpath == "" { "" } else { "--output-path \"" + outputpath + "\"" } }} \
+        {{ if maskpath == "" { "" } else { "--mask-path \"" + maskpath + "\"" } }} \
+        {{ args }}

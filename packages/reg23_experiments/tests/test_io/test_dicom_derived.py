@@ -113,3 +113,23 @@ def test_save_derived_ct_series(tmp_path: pathlib.Path) -> None:
     assert isinstance(save_derived_ct_series(source_paths=source_paths, volume_hu=volume_hu, changed=changed,
                                              output_dir=output_dir, derivation_description="x", uid_entropy="test"),
                       Error)
+
+
+def test_save_derived_ct_series_keep_series_uid(tmp_path: pathlib.Path) -> None:
+    stored = np.random.default_rng(1).integers(0, 4096, size=(3, 6, 5), dtype=np.uint16)
+    source_paths = _write_synthetic_series(tmp_path / "source", stored)
+    volume_hu = stored.astype(np.float32) - 1024.0
+    changed = np.zeros(stored.shape, dtype=bool)
+    changed[0, 1:3, 1:3] = True
+    volume_hu[changed] = 40.0
+
+    result = save_derived_ct_series(source_paths=source_paths, volume_hu=volume_hu, changed=changed,
+                                    output_dir=tmp_path / "output", derivation_description="test derivation",
+                                    uid_entropy="test", keep_series_uid=True)
+    assert not isinstance(result, Error), result
+    for source_path, output_path in zip(source_paths, result):
+        source = pydicom.dcmread(source_path)
+        output = pydicom.dcmread(output_path)
+        assert output.SeriesInstanceUID == source.SeriesInstanceUID
+        assert output.SOPInstanceUID != source.SOPInstanceUID
+        assert output.file_meta.MediaStorageSOPInstanceUID == output.SOPInstanceUID

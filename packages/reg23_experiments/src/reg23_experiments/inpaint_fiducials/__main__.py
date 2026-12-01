@@ -78,7 +78,7 @@ def save_mask(result: InpaintResult, reference: sitk.Image, mask_path: pathlib.P
 def describe(result: InpaintResult, params: InpaintParameters) -> tuple[str, str]:
     """
     :return: (a human-readable description of the derivation, a string that identifies the processing exactly, used
-    to derive the new UIDs)
+    to derive the new SOP Instance UIDs)
     """
     description = (f"Fiducial markers removed by inpainting (reg23_experiments.inpaint_fiducials): "
                    f"{len(result.markers)} marker(s) above {params.marker_threshold_hu:g} HU replaced within "
@@ -135,7 +135,8 @@ def main(  #
             return 1
         description, uid_entropy = describe(result, params)
         saved = save_derived_ct_series(source_paths=source_paths, volume_hu=result.volume, changed=result.mask,
-                                       output_dir=output, derivation_description=description, uid_entropy=uid_entropy)
+                                       output_dir=output, derivation_description=description, uid_entropy=uid_entropy,
+                                       keep_series_uid=True)
         if isinstance(saved, Error):
             logger.error(f"Failed to save the new CT series: {saved.description}")
             return 1
@@ -177,7 +178,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(  #
         description="Remove spherical, high-attenuation fiducial markers (e.g. steel ball bearings) from a CT by "
                     "inpainting, and save the result as a new CT. For a DICOM series, each output slice inherits all "
-                    "the metadata of its source slice, with new SOP Instance and Series Instance UIDs.")
+                    "the metadata of its source slice, including its Series Instance UID, with new SOP Instance "
+                    "UIDs.")
     parser.add_argument("-c", "--ct-path", type=str, required=True,  #
         help="A directory containing the CT's DICOM files (or one of its .dcm files), or a single image file (e.g. "
              ".nii.gz, .nrrd, .mha).")
