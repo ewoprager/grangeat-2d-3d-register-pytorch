@@ -50,8 +50,8 @@ result as a new CT. See <code><a href="ops/inpaint.html">reg23_experiments.ops.i
 <pre><code>uv run -m <a href="">reg23_experiments.inpaint_fiducials</a> --ct-path &lt;DICOM directory or image file&gt; [--output-path &lt;path&gt;]
 </code></pre>
 
-<p>For a DICOM series, every output slice inherits all the metadata of its source slice; only the pixel values, the
-SOP Instance and Series Instance UIDs, and the elements marking the image as derived are changed (see
+<p>For a DICOM series, every output slice inherits all the metadata of its source slice, including its Series Instance
+UID; only the pixel values, the SOP Instance UIDs, and the elements marking the image as derived are changed (see
 <code><a href="io/dicom_derived.html">reg23_experiments.io.dicom_derived</a></code>).</p>
 </div>
 
@@ -67,8 +67,8 @@ SOP Instance and Series Instance UIDs, and the elements marking the image as der
 </span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a>
 </span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="sd">    uv run -m reg23_experiments.inpaint_fiducials --ct-path &lt;DICOM directory or image file&gt; [--output-path &lt;path&gt;]</span>
 </span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a>
-</span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a><span class="sd">For a DICOM series, every output slice inherits all the metadata of its source slice; only the pixel values, the</span>
-</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="sd">SOP Instance and Series Instance UIDs, and the elements marking the image as derived are changed (see</span>
+</span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a><span class="sd">For a DICOM series, every output slice inherits all the metadata of its source slice, including its Series Instance</span>
+</span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a><span class="sd">UID; only the pixel values, the SOP Instance UIDs, and the elements marking the image as derived are changed (see</span>
 </span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a><span class="sd">`reg23_experiments.io.dicom_derived`).</span>
 </span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a><span class="sd">&quot;&quot;&quot;</span>
 </span></pre></div>
