@@ -188,8 +188,6 @@ def dataframe_to_cartesian_zipped_tensors(  #
         v for v in df.columns  #
         if v not in cartesian_variables and v not in dependent_variables  #
     ]
-    assert len(zipped_variables) != 1, (
-        f"There must be at least two Zipped variables, if any; found 1: {zipped_variables[0]}")
 
     if zipped_variables:
         # Use the cartesian variables, and then the zipped variables as a MultiIndex
@@ -202,10 +200,13 @@ def dataframe_to_cartesian_zipped_tensors(  #
             for v in zipped_variables  #
         ]
         zipped_index = first_cartesian_rows.index
+        # With a single zipped variable, the partial `.loc` above yields a flat Index rather than a MultiIndex;
+        # normalise it so that iterating over it yields tuples
+        if not isinstance(zipped_index, pd.MultiIndex):
+            zipped_index = pd.MultiIndex.from_arrays([zipped_index], names=zipped_variables)
 
         # The zipped indices should match for every Cartesian variable combination; take the Cartesian product of the
-        # two
-        # indices
+        # two indices
         full_index = pd.MultiIndex.from_tuples(  #
             [(*x, *y) for x in cartesian_index for y in zipped_index],  #
             names=[*cartesian_index.names, *zipped_index.names]  #

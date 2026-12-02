@@ -8,6 +8,7 @@ import torch
 import yaml
 
 from reg23_experiments.analysis.manipulation import CartesianZippedTensors, dataframe_to_cartesian_zipped_tensors
+from reg23_experiments.utils import logs_setup
 
 RESULTS_DIR = pathlib.Path("experimental_results/program_truncation")
 OLORIN_RESULTS_DIR = pathlib.Path("experimental_results/from_olorin/program_truncation")
@@ -19,8 +20,9 @@ N4_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_16-51-10_n4_weighting_grad"
 N5_RESULTS_DIR = RESULTS_DIR / "2026-09-28_18-17-11_n5_filtering"
 
 NEW_TEST_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-11-30_12-42-28_initial_test"
+NEW_SIMS_RESULTS_DIR = RESULTS_DIR / "2026-12-01_15-25-11_new_sims"
 
-OUTPUT_DIR = pathlib.Path("figures/geometric_weighting")
+OUTPUT_DIR = pathlib.Path("figures/truncation_yaml_plots")
 
 
 def var_to_string(variable_name: str, value: Any) -> str:
@@ -88,7 +90,7 @@ def cartesian_plots(  #
                 )
                 serie = {  #
                     "label": line_label,  #
-                    "xvalues": cartesian_axes_values[-1][1].tolist(),  #
+                    "xvalues": (cartesian_axes_values[-1][1] + 1).tolist(),  # iteration from 1 to 6, rather than 0 to 5
                     "yvalues": dependent_values[dependent_index].tolist(),  #
                     "yerr": {  #
                         "p": dependent_errors_p[dependent_index].tolist(),  #
@@ -103,7 +105,7 @@ def cartesian_plots(  #
                 dependent_index = axis_index + (j, slice(None))
                 serie = {  #
                     "label": f"{line_variable}={var_to_string(line_variable, line_value)}",  #
-                    "xvalues": cartesian_axes_values[-1][1].tolist(),  #
+                    "xvalues": (cartesian_axes_values[-1][1] + 1).tolist(),  # iteration from 1 to 6, rather than 0 to 5
                     "yvalues": dependent_values[dependent_index].tolist(),  #
                     "yerr": {  #
                         "p": dependent_errors_p[dependent_index].tolist(),  #
@@ -156,7 +158,16 @@ def simple_shared_cartesian(directory, dataset_name):
     # assert "variables" in variables_config
     # variables: list[str] = list(variables_config["variables"].keys())
     assert "cartesian" in variables_config
-    cartesian_variables: list[str] = list(variables_config["cartesian"].keys())
+    configured_cartesian_variables: list[str] = list(variables_config["cartesian"].keys())
+    cartesian_variables: list[str] = ["truncation_percent", "xray_path"]
+    for v in cartesian_variables:
+        if v in configured_cartesian_variables:
+            configured_cartesian_variables.remove(v)
+        else:
+            logger.error(f"'{v}' must be a Cartesian variable, but it is not listed")
+            return
+    for v in configured_cartesian_variables:
+        logger.warning(f"Variable '{v}' listed as a Cartesian variable")
 
     if "dependents" in variables_config:
         dependent_variables_available = variables_config["dependents"]
@@ -198,6 +209,10 @@ def simple_shared_cartesian(directory, dataset_name):
                 cartesian_variables.remove("sim_metric")
             if "weighting_method" in cartesian_variables:
                 cartesian_variables.remove("weighting_method")
+
+    drop_truncation_at_zero = True
+    if drop_truncation_at_zero:
+        df = df[df["truncation_percent"] != 0]
 
     variable_hierarchy: list[str] = ["weighting", "weight_alpha", "iterations_per_crop_update", "cropping",
         "cropping_method", "truncation_percent", "apply_scaling", "iterations_per_weight_update", "crop_expand", "mask",
@@ -252,8 +267,14 @@ def main():
             simple_shared_cartesian(N5_RESULTS_DIR, "n5_filtering")
 
     # new runs from November 2026:
-    simple_shared_cartesian(NEW_TEST_RESULTS_DIR, "new_initial_test")
+    if False:
+        simple_shared_cartesian(NEW_TEST_RESULTS_DIR, "new_initial_test")
+    if True:
+        simple_shared_cartesian(NEW_SIMS_RESULTS_DIR, "new_sims")
 
 
 if __name__ == "__main__":
+    # set up logger
+    logger = logs_setup.setup_logger()
+
     main()
