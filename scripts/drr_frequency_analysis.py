@@ -24,7 +24,8 @@ scatter). With --drr-target, the X-ray is replaced with a DRR of the full CT at 
 the only difference between the images.
 
 Outputs, in the output directory:
-    summary.png                         the pose preferred by each band, at each truncation level
+    summary.png                         the pose preferred by each band, at each truncation level; or, with --summary-yaml,
+    summary.yaml                        the same plots, in the format written by scripts/plotting/truncation_yaml_plots.py
     peaks.csv                           the positions of the peaks of everything plotted
     truncation_XX/agreement.png         R_b against pose, beside W_b for the ZNCC and GC
     truncation_XX/band_swap.png         registering with the low frequencies of one CT and the high frequencies of other
@@ -45,6 +46,7 @@ import numpy as np
 import pandas as pd
 import scipy.signal
 import torch
+import yaml
 
 from reg23_experiments.data.structs import Error, Transformation
 from reg23_experiments.experiments.experiment_set_config import Constant, ExperimentSetConfig
@@ -413,6 +415,42 @@ def plot_summary(*, peaks: pd.DataFrame, sweeps: list[Sweep], path: pathlib.Path
                       "(hollow: at the limit of the range searched)", path=path, show=show)
 
 
+def summary_yaml_plots(*, peaks: pd.DataFrame, sweeps: list[Sweep]) -> list[dict]:
+    """
+    The same plots as `plot_summary`, in the format written by `scripts/plotting/truncation_yaml_plots.py`. The full CT
+    is labelled as a truncation of 0%.
+    """
+
+    def to_series(rows: pd.DataFrame, percent: int) -> dict:
+        rows = rows.sort_values("frequency")
+        return {  #
+            "label": f"truncation_percent={percent}",  #
+            "xvalues": rows["frequency"].tolist(),  #
+            "yvalues": rows["offset"].tolist(),  #
+            # there are no errors, but the format includes them
+            "yerr": {"p": [0.0] * len(rows), "m": [0.0] * len(rows)},  #
+        }
+
+    percents = sorted(peaks["truncation_percent"].unique().tolist())
+    bands = peaks[peaks["measure"] == "band"]
+    plots = []
+    for sweep in sweeps:
+        rows = bands[bands["dof"] == sweep.name]
+        # as in `plot_summary`, the full CT's results are those found alongside the lowest truncation level
+        series = [to_series(rows[(rows["source"] == "full") & (rows["truncation_percent"] == percents[0])], 0)]
+        for percent in percents:
+            series.append(
+                to_series(rows[(rows["source"] == "truncated") & (rows["truncation_percent"] == percent)], percent))
+        plots.append({  #
+            "title": f"dof={sweep.name}",  #
+            "xlabel": FREQUENCY_LABEL,  #
+            "ylabel": f"peak's offset from gold standard ({sweep.unit})",  #
+            "series": series,  #
+            "ylim": [1.08 * float(sweep.offsets[0]), 1.08 * float(sweep.offsets[-1])],  #
+        })
+    return plots
+
+
 def plot_agreement(*, agreements: dict[str, list[torch.Tensor]], weights: dict[str, dict[str, torch.Tensor]],
                    sweeps: list[Sweep], edges: np.ndarray, title: str, path: pathlib.Path, show: bool) -> None:
     fig, axes = plt.subplots(2, len(sweeps) + 1, figsize=(3.0 * (len(sweeps) + 1), 8), layout="constrained",
@@ -511,7 +549,8 @@ def plot_pixel_maps(*, xray: torch.Tensor, drrs: dict[str, torch.Tensor], maps: 
 
 def main(*, ct_path: pathlib.Path, ct_series_uid: str | None, xray_path: pathlib.Path, truncation_percents: list[int],
          downsample_level: int, cropping_method: str, drr_target: bool, taper: float, band_count: int, min_frequency: float,
-         search_distance: float, pose_count: int, cache_directory: str, output_dir: pathlib.Path, show: bool):
+         search_distance: float, pose_count: int, cache_directory: str, output_dir: pathlib.Path, summary_yaml: bool,
+         show: bool):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     ct_series_uid = choose_ct_series_uid(ct_path, ct_series_uid)
@@ -588,7 +627,11 @@ def main(*, ct_path: pathlib.Path, ct_series_uid: str | None, xray_path: pathlib
 
     peaks = pd.concat(all_peaks, ignore_index=True)
     peaks.to_csv(output_dir / "peaks.csv", index=False)
-    plot_summary(peaks=peaks, sweeps=sweeps, path=output_dir / "summary.png", show=show)
+    if summary_yaml:
+        with open(output_dir / "summary.yaml", "w") as file:
+            yaml.safe_dump(summary_yaml_plots(peaks=peaks, sweeps=sweeps), file)
+    else:
+        plot_summary(peaks=peaks, sweeps=sweeps, path=output_dir / "summary.png", show=show)
     table = peaks[peaks["measure"].isin(["zncc", "gradient_correlation"])].pivot_table(  #
         index=["truncation_percent", "source", "measure"], columns="dof", values="offset")[[s.name for s in sweeps]]
     logger.info(f"Offsets of peaks from gold standard (deg, mm):\n{table.round(2).to_string()}")
@@ -630,6 +673,9 @@ if __name__ == "__main__":
     parser.add_argument("-o", "--output-dir", type=str, default=None,
                         help="Output directory (default: figures/drr_frequency_analysis/<X-ray file name>, with '_drr_target' "
                              "appended if --drr-target is used).")
+    parser.add_argument("-y", "--summary-yaml", action="store_true",
+                        help="Save the six summary plots to 'summary.yaml', in the same format as "
+                             "scripts/plotting/truncation_yaml_plots.py, instead of to 'summary.png'.")
     parser.add_argument("-s", "--show", action="store_true", help="Also show the figures interactively.")
     args = parser.parse_args()
     if args.band_count < 4 or args.band_count % 4 != 0:
@@ -657,5 +703,6 @@ if __name__ == "__main__":
         cache_directory=args.cache_directory,  #
         output_dir=pathlib.Path(args.output_dir) if args.output_dir is not None else pathlib.Path(
             "figures/drr_frequency_analysis") / (xray_path.name + ("_drr_target" if args.drr_target else "")),  #
+        summary_yaml=args.summary_yaml,  #
         show=args.show,  #
     )
