@@ -13,14 +13,15 @@ from reg23_experiments.utils import logs_setup
 RESULTS_DIR = pathlib.Path("experimental_results/program_truncation")
 OLORIN_RESULTS_DIR = pathlib.Path("experimental_results/from_olorin/program_truncation")
 
-N1_RESULTS_DIR = RESULTS_DIR / "2026-09-24_11-58-12_n1_sims_scal"
-N2_RESULTS_DIR = RESULTS_DIR / "2026-09-25_12-35-52_n2_cropping"
-N3_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_12-43-02_n3_weighting"
-N4_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_16-51-10_n4_weighting_grad"
-N5_RESULTS_DIR = RESULTS_DIR / "2026-09-28_18-17-11_n5_filtering"
+V2_1_RESULTS_DIR = RESULTS_DIR / "2026-09-24_11-58-12_n1_sims_scal"
+V2_2_RESULTS_DIR = RESULTS_DIR / "2026-09-25_12-35-52_n2_cropping"
+V2_3_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_12-43-02_n3_weighting"
+V2_4_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_16-51-10_n4_weighting_grad"
+V2_5_RESULTS_DIR = RESULTS_DIR / "2026-09-28_18-17-11_n5_filtering"
 
-NEW_TEST_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-11-30_12-42-28_initial_test"
-NEW_SIMS_RESULTS_DIR = RESULTS_DIR / "2026-12-01_15-25-11_new_sims"
+V3_TEST_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-11-30_12-42-28_initial_test"
+V3_SIMS_RESULTS_DIR = RESULTS_DIR / "2026-12-01_15-25-11_new_sims"
+V3_WEIGHTING_RESULTS_DIR = RESULTS_DIR / "2026-12-10_15-55-01_new_weighting"
 
 OUTPUT_DIR = pathlib.Path("figures/truncation_yaml_plots")
 
@@ -169,6 +170,28 @@ def simple_shared_cartesian(directory, dataset_name):
     for v in configured_cartesian_variables:
         logger.warning(f"Variable '{v}' listed as a Cartesian variable")
 
+    if True and directory != V3_SIMS_RESULTS_DIR:
+        # -----
+        # Including extra datapoints from '2026-12-01_15-25-11_new_sims'
+        extra_df = pd.concat([  #
+            pd.read_parquet(element)  #
+            for element in V3_SIMS_RESULTS_DIR.iterdir()  #
+            if element.stem.startswith("data") and element.suffix == ".parquet"  #
+        ], ignore_index=True)
+        extra_df = extra_df.drop(columns=["ct_path"])
+        extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
+        specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
+        #
+        df = df.drop(columns=["ct_path"])
+        df["xray_path"] = df["xray_path"].apply(lambda p: pathlib.Path(p).name)
+        #
+        df = pd.concat([df, specific_rows], ignore_index=True)
+        #
+        if "sim_metric" in cartesian_variables:
+            cartesian_variables.remove("sim_metric")
+        if "weighting_method" in cartesian_variables:
+            cartesian_variables.remove("weighting_method")
+
     if "dependents" in variables_config:
         dependent_variables_available = variables_config["dependents"]
     else:
@@ -185,30 +208,6 @@ def simple_shared_cartesian(directory, dataset_name):
         dependent_variables_available.remove(name)
     # drop unneeded dependent variables
     df = df.drop(columns=dependent_variables_available)
-
-    if False:
-        # -----
-        # Including extra datapoints from '2026-09-24_11-58-12_n1_sims_scal'
-        if directory != N1_RESULTS_DIR:
-            assert distance_std_available
-            extra_df = pd.concat([  #
-                pd.read_parquet(element)  #
-                for element in N1_RESULTS_DIR.iterdir()  #
-                if element.stem.startswith("data") and element.suffix == ".parquet"  #
-            ], ignore_index=True)
-            extra_df = extra_df.drop(columns=["apply_scaling", "ct_path"])
-            extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
-            specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
-            #
-            df = df.drop(columns=["ct_path"])
-            df["xray_path"] = df["xray_path"].apply(lambda p: pathlib.Path(p).name)
-            #
-            df = pd.concat([df, specific_rows], ignore_index=True)
-            #
-            if "sim_metric" in cartesian_variables:
-                cartesian_variables.remove("sim_metric")
-            if "weighting_method" in cartesian_variables:
-                cartesian_variables.remove("weighting_method")
 
     drop_truncation_at_zero = True
     if drop_truncation_at_zero:
@@ -252,25 +251,27 @@ def main():
     if False:
         if True:
             # 1: sims_scal
-            simple_shared_cartesian(N1_RESULTS_DIR, "n1_sims_scal")
+            simple_shared_cartesian(V2_1_RESULTS_DIR, "v2_1_sims_scal")
         if True:
             # 2: cropping
-            simple_shared_cartesian(N2_RESULTS_DIR, "n2_cropping")
+            simple_shared_cartesian(V2_2_RESULTS_DIR, "v2_2_cropping")
         if True:
             # 3: weighting
-            simple_shared_cartesian(N3_RESULTS_DIR, "n3_weighting")
+            simple_shared_cartesian(V2_3_RESULTS_DIR, "v2_3_weighting")
         if True:
             # 4: weighting grad
-            simple_shared_cartesian(N4_RESULTS_DIR, "n4_weighting_grad")
+            simple_shared_cartesian(V2_4_RESULTS_DIR, "v2_4_weighting_grad")
         if True:
             # 5: filtering
-            simple_shared_cartesian(N5_RESULTS_DIR, "n5_filtering")
+            simple_shared_cartesian(V2_5_RESULTS_DIR, "v2_5_filtering")
 
     # new runs from November 2026:
     if False:
-        simple_shared_cartesian(NEW_TEST_RESULTS_DIR, "new_initial_test")
+        simple_shared_cartesian(V3_TEST_RESULTS_DIR, "v3_initial_test")
+    if False:
+        simple_shared_cartesian(V3_SIMS_RESULTS_DIR, "v3_sims")
     if True:
-        simple_shared_cartesian(NEW_SIMS_RESULTS_DIR, "new_sims")
+        simple_shared_cartesian(V3_WEIGHTING_RESULTS_DIR, "v3_weighting")
 
 
 if __name__ == "__main__":

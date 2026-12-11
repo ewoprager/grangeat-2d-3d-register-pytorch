@@ -388,19 +388,19 @@ def main(  #
     # cartesian_variables.append("xray_path")
     ## !!!
 
-    if False:
+    if True:
         # -----
-        # Including extra datapoints from '2026-09-24_11-58-12_n1_sims_scal'
-        extra_dir = pathlib.Path("experimental_results/program_truncation") / "2026-09-24_11-58-12_n1_sims_scal"
+        # Including extra datapoints from '2026-12-01_15-25-11_new_sims'
+        extra_dir = pathlib.Path("experimental_results/program_truncation") / "2026-12-01_15-25-11_new_sims"
         if extra_dir not in instance_dirs:
-            assert not crop_size_available
-            assert distance_std_available
+            # assert not crop_size_available
+            # assert distance_std_available
             extra_df = pd.concat([  #
                 pd.read_parquet(element)  #
                 for element in extra_dir.iterdir()  #
                 if element.stem.startswith("data") and element.suffix == ".parquet"  #
             ], ignore_index=True)
-            extra_df = extra_df.drop(columns=["apply_scaling", "ct_path"])
+            extra_df = extra_df.drop(columns=["ct_path"])
             extra_df["xray_path"] = extra_df["xray_path"].apply(lambda p: pathlib.Path(p).name)
             specific_rows = extra_df[extra_df["sim_metric"] == "gradient_correlation"]
             #
