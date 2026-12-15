@@ -20,8 +20,9 @@ V2_4_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-09-25_16-51-10_n4_weighting_grad"
 V2_5_RESULTS_DIR = RESULTS_DIR / "2026-09-28_18-17-11_n5_filtering"
 
 V3_TEST_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-11-30_12-42-28_initial_test"
-V3_SIMS_RESULTS_DIR = RESULTS_DIR / "2026-12-01_15-25-11_new_sims"
-V3_WEIGHTING_RESULTS_DIR = RESULTS_DIR / "2026-12-10_15-55-01_new_weighting"
+V3_SIMS_RESULTS_DIR = RESULTS_DIR / "2026-12-01_15-25-11_v3_sims"
+V3_WEIGHTING_RESULTS_DIR = RESULTS_DIR / "2026-12-10_15-55-01_v3_weighting"
+V3_GRAD_WEIGHTING_RESULTS_DIR = RESULTS_DIR / "2026-12-11_12-17-18_v3_grad_weighting"
 
 OUTPUT_DIR = pathlib.Path("figures/truncation_yaml_plots")
 
@@ -270,8 +271,10 @@ def main():
         simple_shared_cartesian(V3_TEST_RESULTS_DIR, "v3_initial_test")
     if False:
         simple_shared_cartesian(V3_SIMS_RESULTS_DIR, "v3_sims")
-    if True:
+    if False:
         simple_shared_cartesian(V3_WEIGHTING_RESULTS_DIR, "v3_weighting")
+    if True:
+        simple_shared_cartesian(V3_GRAD_WEIGHTING_RESULTS_DIR, "v3_grad_weighting")
 
 
 if __name__ == "__main__":
