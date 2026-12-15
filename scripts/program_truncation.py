@@ -8,7 +8,7 @@ import torch
 import yaml
 
 from reg23_experiments.data.structs import Error
-from reg23_experiments.experiments.experiment_set_config import Cartesian, Constant, ExperimentSetConfig, Zipped
+from reg23_experiments.experiments.experiment_set_config import Cartesian, Constant, ExperimentSetConfig
 from reg23_experiments.experiments.helpers import instance_output_directory
 from reg23_experiments.experiments.reg_experiment import ExperimentParametrisation, ImageSpecificConfigurations, \
     init_dadg, reg_experiment
@@ -85,14 +85,14 @@ def main(  #
             "cropping_method": Constant("bounding_box"),  #
             "iterations_per_crop_update": Constant(1000),  #
             # ----- similarity & weighting
-            "weighting_method": Zipped(["none", "smooth_step", "smooth_step", "smooth_step"]),  #
-            "weight_alpha": Zipped([0.0, 0.0, 0.5, 1.0]),  #
+            "weighting_method": Constant("none"),  #
+            "weight_alpha": Constant(0.0),  #
             "iterations_per_weight_update": Constant(1000),  #
-            "sim_metric": Constant("zncc"),  #
+            "sim_metric": Cartesian(["zncc", "mutual_information"]),  #
             # ----- frequency domain filtering
-            "filter_method": Constant("none"),  # Zipped(["gradient_like", "highpass", "highpass", "highpass"]),  #
+            "filter_method": Constant("highpass"),  # Zipped(["gradient_like", "highpass", "highpass", "highpass"]),  #
             "lowpass_threshold": Constant(1.0),  #
-            "highpass_threshold": Constant(1.0),  # Zipped([1.0, 1.0, 1.0 / 10.0, 1.0 / 50.0]),  #
+            "highpass_threshold": Cartesian([0.01, 0.05, 0.25]),  #
             # ----- registration
             "starting_distance": Constant(5.0),  #
             "sample_count_per_distance": Constant(20),  #
