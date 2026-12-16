@@ -23,6 +23,7 @@ V3_TEST_RESULTS_DIR = OLORIN_RESULTS_DIR / "2026-11-30_12-42-28_initial_test"
 V3_SIMS_RESULTS_DIR = RESULTS_DIR / "2026-12-01_15-25-11_v3_sims"
 V3_WEIGHTING_RESULTS_DIR = RESULTS_DIR / "2026-12-10_15-55-01_v3_weighting"
 V3_GRAD_WEIGHTING_RESULTS_DIR = RESULTS_DIR / "2026-12-11_12-17-18_v3_grad_weighting"
+V3_FILTERING_RESULTS_DIR = RESULTS_DIR / "2026-12-15_12-43-56_v3_filtering"
 
 OUTPUT_DIR = pathlib.Path("figures/truncation_yaml_plots")
 
@@ -59,6 +60,7 @@ def cartesian_plots(  #
     dependent_values: torch.Tensor,  #
     dependent_errors_p: torch.Tensor,  #
     dependent_errors_m: torch.Tensor,  #
+    ylim: tuple[float, float] | None = None,  #
 ) -> list:
     axes_threshold = -1 if zipped_axis_values else -2
     assert 1 <= len(cartesian_axes_values) <= 2 + abs(axes_threshold)
@@ -72,8 +74,9 @@ def cartesian_plots(  #
     assert dependent_errors_m.size() == dependent_values.size()
 
     # getting the median largest distance value
-    ylim: tuple[float, float] | None = (0.0, dependent_values.amax(dim=-1).quantile(q=0.9).item()) if len(
-        cartesian_axes_values) > 2 else None
+    if ylim is None:
+        ylim: tuple[float, float] | None = (0.0, dependent_values.amax(dim=-1).quantile(q=0.9).item()) if len(
+            cartesian_axes_values) > 2 else None
 
     x_label = cartesian_axes_values[-1][0]
 
@@ -131,7 +134,11 @@ def cartesian_plots(  #
     return plots
 
 
-def simple_shared_cartesian(directory, dataset_name):
+def simple_shared_cartesian(  #
+    directory,  #
+    dataset_name,  #
+    ylim: tuple[float, float] | None = None,  #
+):
     instance_dirs: list[pathlib.Path] = [directory]
     for d in instance_dirs:
         assert d.is_dir()
@@ -242,10 +249,77 @@ def simple_shared_cartesian(directory, dataset_name):
         dependent_values=medians,  #
         dependent_errors_p=q3s - medians,  #
         dependent_errors_m=medians - q1s,  #
+        ylim=ylim,  #
     )
 
     with open(OUTPUT_DIR / f"{dataset_name}.yaml", 'w') as file:
         yaml.safe_dump(plots, file)
+
+
+def final_iteration_table(directories: list[pathlib.Path], output_name: str) -> None:
+    """
+    Save the median, q1 and q3 of the distance from the gold standard at the final iteration of optimisation, for every
+    configuration in every one of the given datasets, to a single YAML file laid out as a table:
+        iteration:  the final iteration, counting from 1
+        variables:  names of the variables that identify a row (those that aren't constant over all the datasets)
+        columns:    list of {xray_path, truncation_percent}
+        rows:       list of {dataset, <each of the variables>, values}, where `values` is a list of {median, q1, q3},
+                    one for each of `columns`, in the same order; null where there is no data
+    """
+    column_variables = ["xray_path", "truncation_percent"]
+    statistics = {"distance_q2": "median", "distance_q1": "q1", "distance_q3": "q3"}
+    other_dependents = ["distance", "distance_std"]
+
+    # -----
+    # Reading in the final iteration of every dataset
+    dfs = []
+    for directory in directories:
+        assert directory.is_dir()
+        df = pd.concat([  #
+            pd.read_parquet(element)  #
+            for element in directory.iterdir()  #
+            if element.stem.startswith("data") and element.suffix == ".parquet"  #
+        ], ignore_index=True)
+        df = df[df["iteration"] == df["iteration_count"] - 1]
+        # directories are named '<date>_<time>_<dataset name>'
+        df.insert(0, "dataset", directory.name.split("_", maxsplit=2)[-1])
+        dfs.append(df)
+    df = pd.concat(dfs, ignore_index=True)
+    df["xray_path"] = df["xray_path"].apply(lambda path: pathlib.Path(path).name)
+
+    iterations = (df["iteration"] + 1).unique().tolist()
+    assert len(iterations) == 1, f"The datasets have different final iterations: {iterations}"
+
+    # -----
+    # Arranging into rows and columns
+    excluded = {"dataset", "iteration", *column_variables, *statistics, *other_dependents}
+    variables = [name for name in df.columns if name not in excluded and df[name].nunique(dropna=False) > 1]
+    assert not df.duplicated(["dataset"] + variables + column_variables).any()
+
+    columns = list(itertools.product(*[sorted(df[name].unique().tolist()) for name in column_variables]))
+    rows = []
+    # the datasets are kept in the order given
+    for _, dataset_df in df.groupby("dataset", sort=False):
+        for _, row_df in dataset_df.groupby(variables, dropna=False):
+            cells = {  #
+                tuple(record[name] for name in column_variables):  #
+                    {label: record[name] for name, label in statistics.items()}  #
+                for record in row_df.to_dict("records")  #
+            }
+            row = row_df[["dataset"] + variables].iloc[:1].to_dict("records")[0]
+            if missing := [column for column in columns if column not in cells]:
+                logger.warning(f"No data for {row} at {missing}")
+            row["values"] = [cells.get(column) for column in columns]
+            rows.append(row)
+
+    table = {  #
+        "iteration": iterations[0],  #
+        "variables": variables,  #
+        "columns": [dict(zip(column_variables, column)) for column in columns],  #
+        "rows": rows,  #
+    }
+    with open(OUTPUT_DIR / f"{output_name}.yaml", 'w') as file:
+        yaml.safe_dump(table, file, sort_keys=False)
 
 
 def main():
@@ -273,8 +347,17 @@ def main():
         simple_shared_cartesian(V3_SIMS_RESULTS_DIR, "v3_sims")
     if False:
         simple_shared_cartesian(V3_WEIGHTING_RESULTS_DIR, "v3_weighting")
-    if True:
+    if False:
         simple_shared_cartesian(V3_GRAD_WEIGHTING_RESULTS_DIR, "v3_grad_weighting")
+    if False:
+        simple_shared_cartesian(V3_FILTERING_RESULTS_DIR, "v3_filtering", ylim=(0.0, 2.5))
+    if True:
+        final_iteration_table([  #
+            V3_SIMS_RESULTS_DIR,  #
+            V3_WEIGHTING_RESULTS_DIR,  #
+            V3_GRAD_WEIGHTING_RESULTS_DIR,  #
+            V3_FILTERING_RESULTS_DIR,  #
+        ], "v3_final_iteration_table")
 
 
 if __name__ == "__main__":

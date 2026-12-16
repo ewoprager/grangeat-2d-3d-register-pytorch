@@ -31,6 +31,8 @@ Outputs, in the output directory:
     truncation_XX/band_swap.png         registering with the low frequencies of one CT and the high frequencies of other
     truncation_XX/filter_sweep.png      registering with the ZNCC of high-/low-pass filtered images
     truncation_XX/pixel_maps.png        per-pixel ZNCC contributions at the gold standard, split by band
+    truncation_XX/pixel_maps/           with --summary-yaml: each image in pixel_maps.png as a separate file, and
+                                        info.yaml, which gives their colour scale, frequency ranges and means
 
 Run from the repository root, e.g.:
     uv run python scripts/drr_frequency_analysis.py -p <CT directory> -x <X-ray DICOM file>
@@ -518,6 +520,13 @@ def plot_filter_sweep(*, peaks: pd.DataFrame, sweeps: list[Sweep], title: str, p
     finish(fig, title=title, path=path, show=show)
 
 
+def pixel_map_limit(maps: dict[str, torch.Tensor]) -> float:
+    """
+    :return: The contribution at the limits of the colour scale shared by all the pixel maps.
+    """
+    return np.quantile(torch.stack([m.abs() for m in maps.values()]).cpu().numpy(), 0.99).item()
+
+
 def plot_pixel_maps(*, xray: torch.Tensor, drrs: dict[str, torch.Tensor], maps: dict[str, torch.Tensor],
                     edges: np.ndarray, title: str, path: pathlib.Path, show: bool) -> None:
     columns = len(edges) + 2  # X-ray, DRR, all frequencies, then each band
@@ -525,6 +534,7 @@ def plot_pixel_maps(*, xray: torch.Tensor, drrs: dict[str, torch.Tensor], maps: 
     fig, axes = plt.subplots(len(drrs), columns, figsize=(2.6 * columns, len(drrs) * (2.3 * aspect + 0.5)),
                              layout="constrained")
     image = None
+    limit = pixel_map_limit(maps)
     for source, row in zip(drrs, axes):
         all_maps = torch.cat([maps[source].sum(dim=0, keepdim=True), maps[source]])
         row[0].imshow(xray.cpu().numpy(), cmap="gray")
@@ -532,7 +542,6 @@ def plot_pixel_maps(*, xray: torch.Tensor, drrs: dict[str, torch.Tensor], maps: 
         row[1].imshow(drrs[source].cpu().numpy(), cmap="gray")
         row[1].set_title(f"DRR, {source} CT")
         names = ["all frequencies"] + [f"{low:.3g} to {high:.3g} /mm" for low, high in zip(edges[:-1], edges[1:])]
-        limit = np.quantile(torch.stack([m.abs() for m in maps.values()]).cpu().numpy(), 0.99)
         for ax, name, m in zip(row[2:], names, all_maps):
             image = ax.imshow(m.cpu().numpy(), cmap="RdBu", vmin=-limit, vmax=limit)
             ax.set_title(f"{name}\nmean = {m.mean().item():.3f}", fontsize="medium")
@@ -541,6 +550,29 @@ def plot_pixel_maps(*, xray: torch.Tensor, drrs: dict[str, torch.Tensor], maps: 
         ax.set_yticks([])
     fig.colorbar(image, ax=axes, label="contribution to ZNCC", shrink=0.6, extend="both")
     finish(fig, title=title, path=path, show=show)
+
+
+def save_pixel_map_images(*, xray: torch.Tensor, drrs: dict[str, torch.Tensor], maps: dict[str, torch.Tensor],
+                          edges: np.ndarray, directory: pathlib.Path) -> None:
+    """
+    Save each of the images shown by `plot_pixel_maps` to its own file, with the same colours and one pixel per pixel,
+    along with the information needed to label them.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    limit = pixel_map_limit(maps)
+    info = {"colour_limits": [-limit, limit], "contributions": {}}
+    plt.imsave(directory / "xray.png", xray.cpu().numpy(), cmap="gray")
+    for source, drr in drrs.items():
+        plt.imsave(directory / f"drr_{source}.png", drr.cpu().numpy(), cmap="gray")
+        images = {"all": (maps[source].sum(dim=0), edges[0], edges[-1])}
+        for b, m in enumerate(maps[source]):
+            images[f"band_{b + 1}"] = (m, edges[b], edges[b + 1])
+        for name, (m, low, high) in images.items():
+            file_name = f"contribution_{source}_{name}.png"
+            plt.imsave(directory / file_name, m.cpu().numpy(), cmap="RdBu", vmin=-limit, vmax=limit)
+            info["contributions"][file_name] = {"frequency_range": [float(low), float(high)], "mean": m.mean().item()}
+    with open(directory / "info.yaml", "w") as file:
+        yaml.safe_dump(info, file, sort_keys=False)
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -624,6 +656,9 @@ def main(*, ct_path: pathlib.Path, ct_series_uid: str | None, xray_path: pathlib
             plot_pixel_maps(xray=xray, drrs=drrs_gold_standard, maps=maps, edges=coarse_edges, show=show,
                             path=out / "pixel_maps.png",
                             title=f"Contributions of pixels to ZNCC at gold standard, by frequency ({suffix})")
+            if summary_yaml:
+                save_pixel_map_images(xray=xray, drrs=drrs_gold_standard, maps=maps, edges=coarse_edges,
+                                      directory=out / "pixel_maps")
 
     peaks = pd.concat(all_peaks, ignore_index=True)
     peaks.to_csv(output_dir / "peaks.csv", index=False)
@@ -675,7 +710,8 @@ if __name__ == "__main__":
                              "appended if --drr-target is used).")
     parser.add_argument("-y", "--summary-yaml", action="store_true",
                         help="Save the six summary plots to 'summary.yaml', in the same format as "
-                             "scripts/plotting/truncation_yaml_plots.py, instead of to 'summary.png'.")
+                             "scripts/plotting/truncation_yaml_plots.py, instead of to 'summary.png'. Also save each "
+                             "image in the pixel map figures to its own file.")
     parser.add_argument("-s", "--show", action="store_true", help="Also show the figures interactively.")
     args = parser.parse_args()
     if args.band_count < 4 or args.band_count % 4 != 0:

@@ -385,13 +385,15 @@ def main(  #
 
     # !!!
     # cartesian_variables.append("sim_metric")
-    # cartesian_variables.append("xray_path")
+    # cartesian_variables.append("sim_metric")
+    cartesian_variables.remove("highpass_threshold")
+    cartesian_variables.remove("sim_metric")
     ## !!!
 
     if True:
         # -----
         # Including extra datapoints from '2026-12-01_15-25-11_new_sims'
-        extra_dir = pathlib.Path("experimental_results/program_truncation") / "2026-12-01_15-25-11_new_sims"
+        extra_dir = pathlib.Path("experimental_results/program_truncation") / "2026-12-01_15-25-11_v3_sims"
         if extra_dir not in instance_dirs:
             # assert not crop_size_available
             # assert distance_std_available
